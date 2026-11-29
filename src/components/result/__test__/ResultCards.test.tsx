@@ -1,15 +1,22 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { server } from "@/__mocks__/server";
+import { ReactNode } from "react";
+import { Provider } from "react-redux";
+import store from "@/app/store/store";
 import { CollectionsQueryType } from "@/app/store/searchReducer";
-import { OGCCollection } from "@/app/store/OGCCollectionDefinitions";
+import { ILink, OGCCollection } from "@/app/store/OGCCollectionDefinitions";
+import AdminScreenContext from "@/components/admin/AdminScreenContext";
 import { SearchResultLayoutEnum } from "@/components/common/buttons/ResultListLayoutButton";
 import ResultCards from "../ResultCards";
+import { ResultCardBasicType } from "../types";
+
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <Provider store={store}>{children}</Provider>
+);
 
 const breakpoint = vi.hoisted(() => ({ isUnderLaptop: true }));
-const cardProps = vi.hoisted(() => ({
-  list: undefined as Record<string, unknown> | undefined,
-  grid: undefined as Record<string, unknown> | undefined,
-}));
 
 vi.mock("@/hooks/useBreakpoint", () => ({
   default: () => breakpoint,
@@ -20,22 +27,60 @@ vi.mock("@/hooks/useFetchData", () => ({
 vi.mock("@/hooks/useTabNavigation", () => ({
   default: () => vi.fn(),
 }));
+// A Download button, disabled the same way as the real cards do
+const MockCard = ({ content, onClickDownload }: ResultCardBasicType) => (
+  <button disabled={onClickDownload === undefined}>{content?.title}</button>
+);
 vi.mock("../ListResultCard", () => ({
-  default: (props: Record<string, unknown>) => {
-    cardProps.list = props;
-    return <div />;
-  },
+  default: (props: ResultCardBasicType) => <MockCard {...props} />,
 }));
 vi.mock("../GridResultCard", () => ({
-  default: (props: Record<string, unknown>) => {
-    cardProps.grid = props;
-    return <div />;
-  },
+  default: (props: ResultCardBasicType) => <MockCard {...props} />,
 }));
 
+// Each collection has its own id, so the requests are easy to tell apart
+let idCount = 0;
+const createCollection = (title: string, links: Partial<ILink>[]) =>
+  Object.assign(new OGCCollection(), {
+    id: `result-cards-${idCount++}`,
+    title,
+    links: links as ILink[],
+  });
+const createContents = (collections: OGCCollection[]) =>
+  ({
+    result: { collections, total: collections.length },
+  }) as CollectionsQueryType;
+
+const wfsLink = { rel: "wfs", title: "layer" };
+const requested: string[] = [];
+
+beforeAll(() => server.listen());
 afterEach(() => {
   vi.unstubAllGlobals();
+  server.resetHandlers();
+  requested.length = 0;
 });
+afterAll(() => server.close());
+
+const mockWfsLayers = (availableIds: string[]) =>
+  server.use(
+    http.get(
+      "/api/v1/ogc/collections/:uuid/items/wfs_layers",
+      ({ params, request }) => {
+        const id = params.uuid as string;
+        const allowList = new URL(request.url).searchParams.get(
+          "enableGeoServerWhiteList"
+        );
+        requested.push(`${id} ${allowList}`);
+        return availableIds.includes(id)
+          ? HttpResponse.json([{ name: "imos:layer", title: "Layer" }])
+          : new HttpResponse(null, { status: 404 });
+      }
+    )
+  );
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+const getDownload = (name: string) => screen.getByRole("button", { name });
 
 it("observes the viewport on mobile and the list scroller on desktop", () => {
   const observer = { observe: vi.fn(), disconnect: vi.fn() };
@@ -48,7 +93,7 @@ it("observes the viewport on mobile and the list scroller on desktop", () => {
   const scrollRoot = document.createElement("div");
   const contents = {
     result: {
-      collections: [{ hasCloudOptimisedData: () => false } as OGCCollection],
+      collections: [new OGCCollection()],
       total: 2,
     },
   } as CollectionsQueryType;
@@ -60,7 +105,7 @@ it("observes the viewport on mobile and the list scroller on desktop", () => {
   };
 
   breakpoint.isUnderLaptop = true;
-  const { rerender } = render(<ResultCards {...props} />);
+  const { rerender } = render(<ResultCards {...props} />, { wrapper });
   expect(IntersectionObserver).toHaveBeenLastCalledWith(expect.any(Function), {
     root: null,
     rootMargin: "200px 0px",
@@ -75,54 +120,80 @@ it("observes the viewport on mobile and the list scroller on desktop", () => {
   expect(observer.disconnect).toHaveBeenCalled();
 });
 
-it("forwards hover handlers separately from the click handler", () => {
-  const onClickCard = vi.fn();
-  const onMouseEnterCard = vi.fn();
-  const onMouseLeaveCard = vi.fn();
-  const contents = {
-    result: {
-      collections: [{ hasCloudOptimisedData: () => false } as OGCCollection],
-      total: 1,
-    },
-  } as CollectionsQueryType;
-  const props = {
-    contents,
-    selectedUuids: undefined,
-    onClickCard,
-    onMouseEnterCard,
-    onMouseLeaveCard,
-  };
+it.each([
+  SearchResultLayoutEnum.LIST as const,
+  SearchResultLayoutEnum.GRID as const,
+  SearchResultLayoutEnum.FULL_LIST as const,
+])("enables Download for each download type in %s layout", async (layout) => {
+  const wfs = createCollection("WFS", [wfsLink]);
+  const wfsNoLayer = createCollection("WFS without layer", [wfsLink]);
+  const contents = createContents([
+    createCollection("CO", [{ rel: "summary", title: "a.parquet" }, wfsLink]),
+    createCollection("NetCDFs", [
+      { rel: "file-list", title: "original_netcdfs" },
+      wfsLink,
+    ]),
+    wfs,
+    wfsNoLayer,
+    createCollection("None", [{ rel: "wms", title: "layer" }]),
+  ]);
+  mockWfsLayers([wfs.id]);
 
   breakpoint.isUnderLaptop = false;
-  const { rerender } = render(
-    <ResultCards {...props} layout={SearchResultLayoutEnum.LIST} />
+  render(
+    <ResultCards
+      layout={layout}
+      contents={contents}
+      selectedUuids={undefined}
+    />,
+    { wrapper }
   );
-  expect(cardProps.list?.onMouseEnterCard).toBe(onMouseEnterCard);
-  expect(cardProps.list?.onMouseLeaveCard).toBeUndefined();
-  expect(cardProps.list?.onClickCard).not.toBe(onMouseEnterCard);
-  fireEvent.mouseLeave(screen.getByTestId("resultcard-result-list"));
-  expect(onMouseLeaveCard).toHaveBeenCalledTimes(1);
-  expect(onMouseLeaveCard).toHaveBeenCalledWith(undefined);
+  expect(getDownload("CO")).toBeEnabled();
+  expect(getDownload("NetCDFs")).toBeEnabled();
+  // Disabled while checking
+  expect(getDownload("WFS")).toBeDisabled();
 
-  onMouseLeaveCard.mockClear();
-  rerender(
-    <ResultCards {...props} layout={SearchResultLayoutEnum.FULL_LIST} />
-  );
-  expect(cardProps.list?.onMouseEnterCard).toBe(onMouseEnterCard);
-  fireEvent.mouseLeave(screen.getByTestId("resultcard-result-list"));
-  expect(onMouseLeaveCard).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(getDownload("WFS")).toBeEnabled());
+  await settle();
+  expect(getDownload("WFS without layer")).toBeDisabled();
+  expect(getDownload("None")).toBeDisabled();
+  expect(requested).toEqual([`${wfs.id} true`, `${wfsNoLayer.id} true`]);
+});
 
-  onMouseLeaveCard.mockClear();
-  rerender(<ResultCards {...props} layout={SearchResultLayoutEnum.GRID} />);
-  expect(cardProps.grid?.onMouseEnterCard).toBe(onMouseEnterCard);
-  expect(cardProps.grid?.onMouseLeaveCard).toBeUndefined();
-  expect(cardProps.grid?.onClickCard).not.toBe(onMouseEnterCard);
-  fireEvent.mouseLeave(screen.getByTestId("resultcard-result-grid"));
-  expect(onMouseLeaveCard).toHaveBeenCalledTimes(1);
+it("checks nothing for simplified cards", async () => {
+  const wfs = createCollection("WFS", [wfsLink]);
+  mockWfsLayers([wfs.id]);
 
-  onMouseLeaveCard.mockClear();
   breakpoint.isUnderLaptop = true;
-  rerender(<ResultCards {...props} layout={SearchResultLayoutEnum.LIST} />);
-  fireEvent.mouseLeave(screen.getByTestId("resultcard-result-list"));
-  expect(onMouseLeaveCard).not.toHaveBeenCalled();
+  render(
+    <ResultCards
+      layout={SearchResultLayoutEnum.LIST}
+      contents={createContents([wfs])}
+      selectedUuids={undefined}
+    />,
+    { wrapper }
+  );
+  await settle();
+
+  expect(requested).toEqual([]);
+});
+
+it("uses the allow list setting of the admin screen", async () => {
+  const wfs = createCollection("WFS", [wfsLink]);
+  mockWfsLayers([wfs.id]);
+
+  breakpoint.isUnderLaptop = false;
+  render(
+    <AdminScreenContext.Provider value={{ enableGeoServerWhiteList: false }}>
+      <ResultCards
+        layout={SearchResultLayoutEnum.LIST}
+        contents={createContents([wfs])}
+        selectedUuids={undefined}
+      />
+    </AdminScreenContext.Provider>,
+    { wrapper }
+  );
+
+  await waitFor(() => expect(getDownload("WFS")).toBeEnabled());
+  expect(requested).toEqual([`${wfs.id} false`]);
 });

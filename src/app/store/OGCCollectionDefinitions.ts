@@ -17,6 +17,7 @@ import { IconWFS } from "@/components/icon/IconWFS";
 import { IconLink } from "@/components/icon/IconLink";
 import { SearchKeys } from "@/components/search/constants";
 import { EXTENT_OUTLINE_SYMBOLOGY } from "@/components/map/mapbox/constants";
+import { DownloadServiceType } from "./datasetEnums";
 
 // interfaces:
 export interface IKeyword {
@@ -117,9 +118,9 @@ export enum RelationType {
 // Key (link title) of the original netcdf files list. One per collection.
 export const ORIGINAL_NETCDFS_KEY = "original_netcdfs";
 
-// Start of the title of a CO dataset's Jupyter notebook link. In a collection
-// with many CO datasets, the readable name comes after a "-", e.g.
-// "<this title> - Real time - CTD profile".
+// Start of the title of a CO dataset's Jupyter notebook link. The link's
+// description is the dataset's readable name. Older links may instead put the
+// name after a "-" in the title, e.g. "<this title> - Real time - CTD profile".
 export const OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE =
   "Access to Jupyter notebook to query Cloud Optimised converted dataset";
 
@@ -566,20 +567,22 @@ export class OGCCollection {
     return toDatasetType(summaryLink);
   };
   // Get the display name of a CO key. Find the key's Jupyter notebook link (its
-  // file name is the key name) and use the text after the "-" in its title.
-  // Fall back to the key without its extension. Display only: download with
-  // the key.
+  // file name is the key name) and use its description, else the text after
+  // the "-" in its title. Fall back to the key without its extension. Display
+  // only: download with the key.
   getCODatasetLabel = (key: string): string => {
     const keyName = key.replace(CO_KEY_EXTENSION, "");
     const titleStart = OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE.toLowerCase();
-    const notebookTitle = this.links
-      ?.find(
-        (link) =>
-          link.title?.trim().toLowerCase().startsWith(titleStart) &&
-          link.href?.trim().endsWith(`/${keyName}.ipynb`)
-      )
-      ?.title.trim();
-    const afterTitleStart = notebookTitle?.slice(titleStart.length) ?? "";
+    const notebookLink = this.links?.find(
+      (link) =>
+        link.title?.trim().toLowerCase().startsWith(titleStart) &&
+        link.href?.trim().endsWith(`/${keyName}.ipynb`)
+    );
+    const description = notebookLink?.description?.trim();
+    if (description) return description;
+
+    const afterTitleStart =
+      notebookLink?.title.trim().slice(titleStart.length) ?? "";
     const dashIndex = afterTitleStart.indexOf("-");
     const name =
       dashIndex >= 0 ? afterTitleStart.slice(dashIndex + 1).trim() : "";
@@ -595,6 +598,14 @@ export class OGCCollection {
   // Check if the collection has original netcdfs to download
   hasOriginalNetcdfs = (): boolean =>
     this.getOriginalNetcdfsLink() !== undefined;
+  // Get the download type from the links, first match wins. WFS here only means
+  // there is a WFS link, GeoServer still needs to confirm it has the layer.
+  getDownloadServiceType = (): DownloadServiceType => {
+    if (this.hasCloudOptimisedData()) return DownloadServiceType.CloudOptimised;
+    if (this.hasOriginalNetcdfs()) return DownloadServiceType.OriginalNetcdfs;
+    if (this.getWFSLinks()) return DownloadServiceType.WFS;
+    return DownloadServiceType.Unavailable;
+  };
 }
 
 export class SummariesProperties {

@@ -6,6 +6,7 @@ import {
   RelationType,
   Spatial,
 } from "../OGCCollectionDefinitions"; // Adjust the import path as needed
+import { DownloadServiceType } from "../datasetEnums";
 
 // Mock the imported icons and default thumbnail
 vi.mock("@/assets/images/default-thumbnail.webp", () => ({
@@ -533,12 +534,140 @@ describe("OGCCollection", () => {
     });
   });
 
+  describe("getDownloadServiceType", () => {
+    const summary = { rel: "summary", href: "", type: "", title: "a.parquet" };
+    const fileList = {
+      rel: "file-list",
+      href: "",
+      type: "",
+      title: "original_netcdfs",
+    };
+    const wfs = { rel: "wfs", href: "", type: "", title: "layer" };
+    const wfsByAIGroup = {
+      rel: "related",
+      href: "",
+      type: "",
+      title: "layer",
+      "ai:group": "Data Access > wfs",
+    };
+    const wms = { rel: "wms", href: "", type: "", title: "layer" };
+    const otherFileList = { ...fileList, title: "other" };
+
+    it.each([
+      [
+        "cloud optimised first",
+        [wfs, fileList, summary],
+        DownloadServiceType.CloudOptimised,
+      ],
+      [
+        "original netcdfs before WFS",
+        [wfs, fileList],
+        DownloadServiceType.OriginalNetcdfs,
+      ],
+      ["WFS from rel", [wms, wfs], DownloadServiceType.WFS],
+      ["WFS from ai:group", [wfsByAIGroup], DownloadServiceType.WFS],
+      [
+        "unavailable for other links",
+        [wms, otherFileList],
+        DownloadServiceType.Unavailable,
+      ],
+      ["unavailable for empty links", [], DownloadServiceType.Unavailable],
+      ["unavailable for no links", undefined, DownloadServiceType.Unavailable],
+    ])("returns %s", (_, links, expected) => {
+      const collection = new OGCCollection();
+      collection.links = links;
+
+      expect(collection.getDownloadServiceType()).toBe(expected);
+    });
+  });
+
   describe("getCODatasetLabel", () => {
-    const notebookLink = (keyName: string, title: string) => ({
+    const notebookLink = (
+      keyName: string,
+      title: string,
+      description?: string
+    ) => ({
       rel: "related",
       type: "application/x-ipynb+json",
       href: `https://github.com/aodn/aodn_cloud_optimised/blob/main/notebooks/${keyName}.ipynb`,
       title,
+      description,
+    });
+
+    it("uses the description of the key's notebook link", () => {
+      const collection = new OGCCollection();
+      collection.links = [
+        notebookLink(
+          "radar_newcastle",
+          OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE,
+          "  Ocean Radar - Newcastle site - Sea water velocity - Delayed mode "
+        ),
+      ];
+
+      expect(collection.getCODatasetLabel("radar_newcastle.zarr")).toBe(
+        "Ocean Radar - Newcastle site - Sea water velocity - Delayed mode"
+      );
+    });
+
+    it("prefers the description over the text after the dash in the title", () => {
+      const collection = new OGCCollection();
+      collection.links = [
+        notebookLink(
+          "animal_ctd",
+          `${OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE} - Real time - CTD profile`,
+          "Animal tracking - CTD profile - Real time"
+        ),
+      ];
+
+      expect(collection.getCODatasetLabel("animal_ctd.parquet")).toBe(
+        "Animal tracking - CTD profile - Real time"
+      );
+    });
+
+    it("ignores the description of another notebook link to the same file", () => {
+      const collection = new OGCCollection();
+      collection.links = [
+        notebookLink(
+          "radar_newcastle",
+          "Python notebook example",
+          "Not the dataset name"
+        ),
+        notebookLink("radar_newcastle", OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE),
+      ];
+
+      expect(collection.getCODatasetLabel("radar_newcastle.zarr")).toBe(
+        "radar_newcastle"
+      );
+    });
+
+    it("does not use another key's notebook link description", () => {
+      const collection = new OGCCollection();
+      collection.links = [
+        notebookLink(
+          "animal_gps",
+          OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE,
+          "Animal tracking - GPS"
+        ),
+      ];
+
+      expect(collection.getCODatasetLabel("animal_ctd.parquet")).toBe(
+        "animal_ctd"
+      );
+    });
+
+    it("falls back to the text after the dash for a blank description", () => {
+      const collection = new OGCCollection();
+      collection.links = [
+        notebookLink(
+          "animal_ctd",
+          `${OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE} - Real time - CTD profile`,
+          "   "
+        ),
+      ];
+
+      expect(collection.getCODatasetLabel("animal_ctd.parquet")).toBe(
+        "Real time - CTD profile"
+      );
     });
 
     it("uses the text after the dash in the key's notebook link title", () => {
