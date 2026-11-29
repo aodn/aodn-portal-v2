@@ -684,7 +684,6 @@ const SearchPage = () => {
           showFullMap={layout === SearchResultLayoutEnum.FULL_MAP}
           showFullList={layout === SearchResultLayoutEnum.FULL_LIST}
           onMouseEnterCard={onClickResultCard}
-          onMouseLeaveCard={onClickResultCard}
           selectedUuids={selectedUuids}
           currentSort={currentSort}
           onChangeSorting={onChangeSorting}
