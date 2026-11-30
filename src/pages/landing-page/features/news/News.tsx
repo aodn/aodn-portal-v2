@@ -8,7 +8,6 @@ import {
   NewsCardData,
   getNewsCards,
   getFeaturedGroup,
-  getNewsCardUuid,
 } from "@/pages/landing-page/features/news/constants";
 import useNewsCardStatuses from "@/pages/landing-page/features/news/useNewsCardStatuses";
 import useBreakpoint from "@/hooks/useBreakpoint";
@@ -173,10 +172,7 @@ const News: FC<NewsProps> = ({ cards = NEWS_CARDS_DATA }) => {
       <Grid container spacing={3}>
         {getNewsCards(selected, cards).map((news) => (
           <Grid key={news.id} size={{ xs: 12, sm: 6, md: 4 }}>
-            <NewsCard
-              news={news}
-              status={statuses[getNewsCardUuid(news) ?? ""]}
-            />
+            <NewsCard news={news} status={statuses[news.uuid]} />
           </Grid>
         ))}
       </Grid>

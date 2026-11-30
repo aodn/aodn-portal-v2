@@ -2,10 +2,7 @@ import { useEffect, useState } from "react";
 import { DatasetStatus } from "@/app/store/datasetEnums";
 import { useAppDispatch } from "@/app/store/hooks";
 import { fetchCollectionStatusesNoStore } from "@/app/store/searchReducer";
-import {
-  NewsCardData,
-  getNewsCardUuid,
-} from "@/pages/landing-page/features/news/constants";
+import { NewsCardData } from "@/pages/landing-page/features/news/constants";
 
 // Status of each featured dataset by uuid, read from its record in one request.
 // Datasets with no known status, and all of them until the request returns or
@@ -15,10 +12,7 @@ const useNewsCardStatuses = (
 ): Record<string, DatasetStatus> => {
   const dispatch = useAppDispatch();
   const [statuses, setStatuses] = useState<Record<string, DatasetStatus>>({});
-  const key = cards
-    .map(getNewsCardUuid)
-    .filter((uuid): uuid is string => !!uuid)
-    .join(",");
+  const key = cards.map((card) => card.uuid).join(",");
 
   useEffect(() => {
     if (!key) return;

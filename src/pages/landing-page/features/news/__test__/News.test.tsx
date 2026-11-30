@@ -145,19 +145,19 @@ describe("News", () => {
       ...imosCard,
       id: 3,
       title: "Ongoing card",
-      link: "https://example.com/details/ongoing-uuid?tab=summary",
+      uuid: "ongoing-uuid",
     };
     const completedCard: NewsCardData = {
       ...imosCard,
       id: 4,
       title: "Completed card",
-      link: "https://example.com/details/completed-uuid?tab=summary",
+      uuid: "completed-uuid",
     };
     const unknownCard: NewsCardData = {
       ...imosCard,
       id: 5,
       title: "Unknown card",
-      link: "https://example.com/details/unknown-uuid?tab=summary",
+      uuid: "unknown-uuid",
     };
     mockStatuses({
       "ongoing-uuid": "onGoing",

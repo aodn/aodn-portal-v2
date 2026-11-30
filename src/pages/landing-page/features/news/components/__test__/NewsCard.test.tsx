@@ -13,6 +13,7 @@ const news: NewsCardData = {
   imageSrcSet: "/news-card-400.webp 400w, /news.webp 600w",
   title: "Test news item",
   description: "A highlighted ocean dataset.",
+  uuid: "test-uuid",
   link: "https://example.com/news",
 };
 
