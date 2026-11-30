@@ -28,6 +28,8 @@ import {
   ErrorResponse,
 } from "@/utils/ErrorBoundary";
 import { mergeWithDefaults } from "@/utils/ObjectUtils";
+import { toDatasetStatus } from "@/utils/DatasetStatusUtils";
+import { createFilterString } from "@/utils/StringUtils";
 import { getSearchSessionId } from "@/utils/SearchSession";
 import {
   CoEstimateRequest,
@@ -63,6 +65,7 @@ import {
   TileProductsResponse,
 } from "./GriddedTileDefinitions";
 import { DownloadExecutionResponse } from "./DownloadStatusDefinitions";
+import { DatasetStatus } from "./datasetEnums";
 
 export { DatasetFrequency, DatasetStatus } from "./datasetEnums";
 export type {
@@ -313,6 +316,33 @@ const fetchResultByUuidNoStore = createAsyncThunk<
   ogcAxiosWithRetry
     .get<OGCCollection>(`/ogc/collections/${id}`)
     .then((response) => Object.assign(new OGCCollection(), response.data))
+    .catch(errorHandling(thunkApi))
+);
+
+/**
+ * Status of each collection by uuid, in one request. Collections with no known
+ * status are left out. Only feeds status badges, so give up after a couple of
+ * quick retries rather than back off 10x.
+ */
+const fetchCollectionStatusesNoStore = createAsyncThunk<
+  Record<string, DatasetStatus>,
+  string[],
+  { rejectValue: ErrorResponse }
+>("search/fetchCollectionStatusesNoStore", (uuids: string[], thunkApi: any) =>
+  ogcAxiosWithRetry
+    .get<string>("/ogc/collections", {
+      params: { filter: createFilterString(uuids), properties: "id,status" },
+      signal: thunkApi.signal,
+      "axios-retry": { retries: 2, retryDelay: (n: number) => 500 * n },
+    })
+    .then((response) => {
+      const statuses: Record<string, DatasetStatus> = {};
+      jsonToOGCCollections(response.data).collections.forEach((c) => {
+        const status = toDatasetStatus(c.getStatus());
+        if (status) statuses[c.id] = status;
+      });
+      return statuses;
+    })
     .catch(errorHandling(thunkApi))
 );
 
@@ -915,6 +945,7 @@ export {
   fetchResultNoStore,
   fetchResultAppendStore,
   fetchResultByUuidNoStore,
+  fetchCollectionStatusesNoStore,
   fetchDatasetMetadataByUuid,
   fetchParameterVocabsWithStore,
   fetchGeoServerMapFeature,

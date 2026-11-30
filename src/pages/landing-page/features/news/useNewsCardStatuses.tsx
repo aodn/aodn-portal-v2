@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
-import { useAppDispatch } from "@/app/store/hooks";
-import {
-  fetchResultNoStore,
-  jsonToOGCCollections,
-} from "@/app/store/searchReducer";
 import { DatasetStatus } from "@/app/store/datasetEnums";
-import { toDatasetStatus } from "@/utils/DatasetStatusUtils";
-import { createFilterString } from "@/utils/StringUtils";
+import { useAppDispatch } from "@/app/store/hooks";
+import { fetchCollectionStatusesNoStore } from "@/app/store/searchReducer";
 import {
   NewsCardData,
   getNewsCardUuid,
@@ -20,33 +15,22 @@ const useNewsCardStatuses = (
 ): Record<string, DatasetStatus> => {
   const dispatch = useAppDispatch();
   const [statuses, setStatuses] = useState<Record<string, DatasetStatus>>({});
+  const key = cards
+    .map(getNewsCardUuid)
+    .filter((uuid): uuid is string => !!uuid)
+    .join(",");
 
   useEffect(() => {
-    const uuids = cards
-      .map(getNewsCardUuid)
-      .filter((uuid): uuid is string => !!uuid);
-    if (uuids.length === 0) return;
+    if (!key) return;
 
-    const request = dispatch(
-      fetchResultNoStore({
-        filter: createFilterString(uuids),
-        properties: "id,status",
-      })
-    );
+    const request = dispatch(fetchCollectionStatusesNoStore(key.split(",")));
     request
       .unwrap()
-      .then((json) => {
-        const next: Record<string, DatasetStatus> = {};
-        jsonToOGCCollections(json).collections.forEach((collection) => {
-          const status = toDatasetStatus(collection.getStatus());
-          if (status) next[collection.id] = status;
-        });
-        setStatuses(next);
-      })
+      .then(setStatuses)
       // Errors are already tracked by the OGC axios instance
       .catch(() => {});
     return () => request.abort();
-  }, [cards, dispatch]);
+  }, [key, dispatch]);
 
   return statuses;
 };
