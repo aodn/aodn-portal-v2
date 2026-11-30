@@ -319,11 +319,6 @@ const fetchResultByUuidNoStore = createAsyncThunk<
     .catch(errorHandling(thunkApi))
 );
 
-/**
- * Status of each collection by uuid, in one request. Collections with no known
- * status are left out. Only feeds status badges, so give up after a couple of
- * quick retries rather than back off 10x.
- */
 const fetchCollectionStatusesNoStore = createAsyncThunk<
   Record<string, DatasetStatus>,
   string[],
