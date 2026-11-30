@@ -1,5 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { userEvent } from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -12,6 +22,7 @@ import {
   NewsCardData,
 } from "@/pages/landing-page/features/news/constants";
 import News from "@/pages/landing-page/features/news/News";
+import { server } from "@/__mocks__/server";
 
 const imosCard: NewsCardData = {
   ...NEWS_CARDS_DATA[0],
@@ -25,6 +36,23 @@ const aadCard: NewsCardData = {
   tab: SearchKeys.AAD,
   title: "AAD test card",
 };
+
+// The status lookup of the featured datasets, answered per test
+const mockStatuses = (statuses: Record<string, string>) =>
+  server.use(
+    http.get("*/api/v1/ogc/collections", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      expect(params.get("properties")).toBe("id,status");
+      return HttpResponse.json({
+        collections: Object.entries(statuses)
+          .filter(([id]) => params.get("filter")?.includes(`'${id}'`))
+          .map(([id, status]) => ({ id, properties: { status } })),
+        links: [],
+        total: 0,
+        search_after: [],
+      });
+    })
+  );
 
 const renderNews = (url = "/", cards?: NewsCardData[]) =>
   render(
@@ -40,12 +68,16 @@ const renderNews = (url = "/", cards?: NewsCardData[]) =>
 const getPill = (label: string) =>
   screen.getByRole("button", { name: new RegExp(`^${label}$`) });
 
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  mockStatuses({});
 });
 afterEach(() => {
   cleanup();
+  server.resetHandlers();
 });
+afterAll(() => server.close());
 
 describe("News", () => {
   it("shows a pill for IMOS and every contributor", () => {
@@ -106,5 +138,36 @@ describe("News", () => {
     expect(
       screen.queryByRole("button", { name: "More datasets" })
     ).not.toBeInTheDocument();
+  });
+
+  it("labels each card with its dataset's status", async () => {
+    const ongoingCard: NewsCardData = {
+      ...imosCard,
+      id: 3,
+      title: "Ongoing card",
+      link: "https://example.com/details/ongoing-uuid?tab=summary",
+    };
+    const completedCard: NewsCardData = {
+      ...imosCard,
+      id: 4,
+      title: "Completed card",
+      link: "https://example.com/details/completed-uuid?tab=summary",
+    };
+    const unknownCard: NewsCardData = {
+      ...imosCard,
+      id: 5,
+      title: "Unknown card",
+      link: "https://example.com/details/unknown-uuid?tab=summary",
+    };
+    mockStatuses({
+      "ongoing-uuid": "onGoing",
+      "completed-uuid": "completed",
+      "unknown-uuid": "",
+    });
+    renderNews("/", [ongoingCard, completedCard, unknownCard]);
+
+    expect(await screen.findByText("Completed")).toBeInTheDocument();
+    expect(screen.getAllByText("Ongoing")).toHaveLength(1);
+    expect(screen.queryByText(/on going/i)).not.toBeInTheDocument();
   });
 });

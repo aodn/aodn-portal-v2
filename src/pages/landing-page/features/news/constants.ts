@@ -43,6 +43,11 @@ export interface NewsCardData {
   title: string;
   link: string;
 }
+
+// The dataset uuid of a card, taken from its /details/<uuid> link
+export const getNewsCardUuid = (card: NewsCardData): string | undefined =>
+  card.link.match(/\/details\/([^/?#]+)/)?.[1];
+
 export const NEWS_CARDS_DATA: NewsCardData[] = [
   {
     id: 1,
