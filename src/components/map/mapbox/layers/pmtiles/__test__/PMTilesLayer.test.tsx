@@ -28,19 +28,17 @@ import {
   addPmtilesSourceAndLayers,
   PMTILE_LAYERS,
   FEATURE_STATE_TOTAL,
-  buildDensityInterpolateStops,
   PLACEHOLDER_FILL_COLOR,
   ZERO_COUNT_FILL_COLOR,
   ZERO_COUNT_FILL_OPACITY,
   ZERO_COUNT_OUTLINE_COLOR,
-  DENSITY_COLOR_STOPS,
-  DENSITY_OPACITY_STOPS,
+  DENSITY_COLOR_BANDS,
+  getBaseMapTone,
 } from "../PMTilesLayer";
 import {
   COUNTS_PROPERTY,
   DAYS_KEY,
   TOTAL_KEY,
-  densityStopValue,
   periodNumberToDayjs,
   parsePeriodInt,
   parsePMTilesMetadata,
@@ -718,12 +716,12 @@ describe("PMTilesLayer - sparse sum and feature-state", () => {
     const { total, matchedKeys } = sumSparseCountFromProperties(
       countsProps({
         "2024": {
-          [TOTAL_KEY]: 70001,
+          [TOTAL_KEY]: 140001,
           "01": {
-            [TOTAL_KEY]: 12000,
-            [DAYS_KEY]: { "01": 6000, "02": 6000 },
+            [TOTAL_KEY]: 40000,
+            [DAYS_KEY]: { "01": 20000, "02": 20000 },
           },
-          "02": { [TOTAL_KEY]: 50000, [DAYS_KEY]: { "01": 50000 } },
+          "02": { [TOTAL_KEY]: 100000, [DAYS_KEY]: { "01": 100000 } },
           "03": { [TOTAL_KEY]: 1, [DAYS_KEY]: { "01": 1 } },
         },
       }),
@@ -790,18 +788,53 @@ describe("PMTilesLayer - sparse sum and feature-state", () => {
     const opacityJson = JSON.stringify(density["fill-opacity"]);
     const outlineJson = JSON.stringify(density["fill-outline-color"]);
     expect(colorJson).toContain("feature-state");
-    expect(colorJson).toContain(String(DENSITY_TOTAL_CAP));
     expect(colorJson).toContain(PLACEHOLDER_FILL_COLOR);
     expect(colorJson).toContain("case");
     expect(colorJson).toContain(ZERO_COUNT_FILL_COLOR);
     expect(opacityJson).toContain(String(ZERO_COUNT_FILL_OPACITY));
     expect(outlineJson).toContain("feature-state");
     expect(outlineJson).toContain(ZERO_COUNT_OUTLINE_COLOR);
-    expect(colorJson).toContain("#1E293B");
-    expect(colorJson).toContain("#14B8A6");
-    for (const input of [0, 1, 10, 100, 1000, 5000, DENSITY_TOTAL_CAP]) {
-      expect(colorJson).toContain(String(input));
+    expect(opacityJson).not.toContain("interpolate");
+  });
+
+  it("uses the configured density colors for each base map tone", () => {
+    for (const tone of ["light", "dark"] as const) {
+      const colorJson = JSON.stringify(
+        getFeatureStatePaintProperties(tone)["fill-color"]
+      );
+      expect(colorJson).toContain('"step"');
+      for (const { min, color } of DENSITY_COLOR_BANDS[tone]) {
+        expect(colorJson).toContain(color);
+        if (min > 1) expect(colorJson).toContain(String(min));
+      }
     }
+    expect(DENSITY_COLOR_BANDS.dark[0].color).toBe("rgba(197, 99, 255, 0.85)");
+    expect(DENSITY_COLOR_BANDS.light[4].color).toBe("rgba(87, 6, 95, 0.85)");
+  });
+
+  it("detects dark base maps from the style sources", () => {
+    const withSources = (sources: Record<string, unknown>) =>
+      ({ getStyle: () => ({ sources }) }) as unknown as Map;
+    expect(
+      getBaseMapTone(withSources({ worldImagery: { type: "raster" } }))
+    ).toBe("dark");
+    expect(
+      getBaseMapTone(
+        withSources({
+          mapbox: { type: "raster", url: "mapbox://mapbox.satellite" },
+        })
+      )
+    ).toBe("dark");
+    expect(
+      getBaseMapTone(
+        withSources({
+          composite: {
+            type: "vector",
+            url: "mapbox://mapbox.mapbox-streets-v8",
+          },
+        })
+      )
+    ).toBe("light");
   });
 
   it("builds has-count expression for zero-count transparent paint", () => {
@@ -810,41 +843,6 @@ describe("PMTilesLayer - sparse sum and feature-state", () => {
       ["coalesce", ["feature-state", FEATURE_STATE_TOTAL], 0],
       0,
     ]);
-  });
-
-  it("scales density color breakpoints with the cap", () => {
-    const doubled = getFeatureStatePaintProperties(DENSITY_TOTAL_CAP * 2);
-    const colorJson = JSON.stringify(doubled["fill-color"]);
-    expect(colorJson).toContain(String(DENSITY_TOTAL_CAP * 2));
-    expect(colorJson).toContain(
-      String(Math.round(0.1 * DENSITY_TOTAL_CAP * 2))
-    );
-    expect(colorJson).toContain(
-      String(Math.round(0.5 * DENSITY_TOTAL_CAP * 2))
-    );
-  });
-
-  it("builds monotonic interpolate stops from ratios", () => {
-    const pairs = buildDensityInterpolateStops(
-      DENSITY_COLOR_STOPS.map(({ ratio, color }) => ({ ratio, value: color })),
-      DENSITY_TOTAL_CAP
-    );
-    expect(pairs[0]).toBe(0);
-    expect(pairs[pairs.length - 2]).toBe(DENSITY_TOTAL_CAP);
-    expect(pairs[pairs.length - 1]).toBe("#14B8A6");
-    for (let i = 2; i < pairs.length; i += 2) {
-      expect(pairs[i] as number).toBeGreaterThan(pairs[i - 2] as number);
-    }
-    const opacityPairs = buildDensityInterpolateStops(
-      DENSITY_OPACITY_STOPS.map(({ ratio, opacity }) => ({
-        ratio,
-        value: opacity,
-      })),
-      DENSITY_TOTAL_CAP
-    );
-    expect(opacityPairs).toEqual([0, 0, 1, 0.4, 100, 0.65, 1000, 0.8]);
-    expect(densityStopValue(1)).toBe(DENSITY_TOTAL_CAP);
-    expect(densityStopValue(0)).toBe(0);
   });
 
   it("writes sparse totals via setFeatureState for loaded features", () => {
@@ -884,12 +882,12 @@ describe("PMTilesLayer - sparse sum and feature-state", () => {
             properties: countsProps(
               {
                 "2024": {
-                  [TOTAL_KEY]: 66000,
+                  [TOTAL_KEY]: 130000,
                   "01": {
-                    [TOTAL_KEY]: 16000,
-                    [DAYS_KEY]: { "01": 8000, "02": 8000 },
+                    [TOTAL_KEY]: 30000,
+                    [DAYS_KEY]: { "01": 15000, "02": 15000 },
                   },
-                  "02": { [TOTAL_KEY]: 50000, [DAYS_KEY]: { "01": 50000 } },
+                  "02": { [TOTAL_KEY]: 100000, [DAYS_KEY]: { "01": 100000 } },
                 },
               },
               "cell-hot"

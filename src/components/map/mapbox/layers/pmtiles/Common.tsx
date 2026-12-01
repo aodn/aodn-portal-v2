@@ -58,11 +58,11 @@ export const TOTAL_KEY = "t";
 export const DAYS_KEY = "d";
 
 /**
- * Top density total used by paint interpolate and by the feature-state early-stop.
+ * Top density total used by the paint color bands and by the feature-state early-stop.
  * Totals at or above this value all paint the same; full accuracy is only needed
  * for the click popup (which does not use this cap).
  */
-export const DENSITY_TOTAL_CAP = 10000;
+export const DENSITY_TOTAL_CAP = 100000;
 
 /**
  * Fallback UI window start when the user has not set a date filter **and**
@@ -228,12 +228,6 @@ export const coercePeriodDigits = (value: unknown): string | undefined => {
   }
   return undefined;
 };
-
-/** Absolute count at a density ratio (rounded; keeps 0 exact). */
-export const densityStopValue = (
-  ratio: number,
-  cap: number = DENSITY_TOTAL_CAP
-): number => (ratio === 0 ? 0 : Math.max(1, Math.round(ratio * cap)));
 
 const isLeapYear = (year: number): boolean =>
   (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;

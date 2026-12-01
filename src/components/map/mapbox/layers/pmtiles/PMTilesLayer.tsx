@@ -26,7 +26,6 @@ import {
   HexFillPaint,
   PMTilesMetadataRange,
   PmtilesHexLayerDef,
-  densityStopValue,
   PMTilesMetadata,
   sumSparseCountFromProperties,
   CountFilterRange,
@@ -108,51 +107,59 @@ type PmtilesHexHoverCtx = {
   visible: boolean;
 };
 
-/**
- * Density fill-color stops as a fraction of {@link DENSITY_TOTAL_CAP}.
- * Ratios must be strictly increasing from 0 to 1.
- */
-const DENSITY_COLOR_STOPS: ReadonlyArray<{
-  ratio: number;
-  color: string;
-}> = [
-  { ratio: 0, color: "rgba(0, 0, 0, 0)" },
-  { ratio: 0.0001, color: "#1E293B" }, // 1 @ cap 10000
-  { ratio: 0.001, color: "#334155" }, // 10
-  { ratio: 0.01, color: "#475569" }, // 100
-  { ratio: 0.1, color: "#0284C7" }, // 1000
-  { ratio: 0.5, color: "#0D9488" }, // 5000
-  { ratio: 1, color: "#14B8A6" }, // cap
-];
+/** Base map tone the density colors are tuned for. */
+type BaseMapTone = "light" | "dark";
 
-const DENSITY_OPACITY_STOPS: ReadonlyArray<{
-  ratio: number;
-  opacity: number;
-}> = [
-  { ratio: 0, opacity: 0 },
-  { ratio: 0.0001, opacity: 0.4 }, // 1 @ cap 10000 — readable on dark water
-  { ratio: 0.01, opacity: 0.65 }, // 100
-  { ratio: 0.1, opacity: 0.8 }, // 1000
-];
 /**
- * Flatten ratio-based stops into Mapbox `interpolate` input/output pairs,
- * dropping any non-increasing values after rounding so the expression stays valid.
+ * Density fill colors per base map tone. `min` is the lowest total (inclusive)
+ * painted with that color, so the bands are 1–200, 201–1,000, 1,001–10,000,
+ * 10,001–50,000 and 50,001+ (capped by {@link DENSITY_TOTAL_CAP}).
  */
-const buildDensityInterpolateStops = <T extends string | number>(
-  stops: ReadonlyArray<{ ratio: number; value: T }>,
-  cap: number = DENSITY_TOTAL_CAP
-): Array<number | T> => {
-  const pairs: Array<number | T> = [];
-  let lastInput = -Infinity;
-  for (const stop of stops) {
-    const input = densityStopValue(stop.ratio, cap);
-    // Skip duplicates / regressions from rounding at small caps
-    if (input <= lastInput) continue;
-    pairs.push(input, stop.value);
-    lastInput = input;
-  }
-  return pairs;
+const DENSITY_COLOR_BANDS: Record<
+  BaseMapTone,
+  ReadonlyArray<{ min: number; color: string }>
+> = {
+  dark: [
+    { min: 1, color: "rgba(197, 99, 255, 0.85)" },
+    { min: 201, color: "rgba(255, 123, 178, 0.85)" },
+    { min: 1001, color: "rgba(255, 168, 146, 0.85)" },
+    { min: 10001, color: "rgba(255, 210, 122, 0.85)" },
+    { min: 50001, color: "rgba(251, 251, 88, 0.85)" },
+  ],
+  light: [
+    { min: 1, color: "rgba(228, 165, 25, 0.85)" },
+    { min: 201, color: "rgba(224, 110, 17, 0.85)" },
+    { min: 1001, color: "rgba(214, 24, 53, 0.85)" },
+    { min: 10001, color: "rgba(153, 15, 72, 0.85)" },
+    { min: 50001, color: "rgba(87, 6, 95, 0.85)" },
+  ],
 };
+
+/** Source ids/urls that identify the dark (imagery) base maps in Map.tsx. */
+const DARK_BASE_MAP_SOURCE_IDS = ["worldImagery"];
+const DARK_BASE_MAP_SOURCE_URLS = ["mapbox://mapbox.satellite"];
+
+/**
+ * Satellite Map and World Imagery are dark; Street and Topographic are light.
+ * Detected from the loaded style's sources so no base map state is needed here.
+ */
+const getBaseMapTone = (map: Map): BaseMapTone => {
+  try {
+    const sources = map.getStyle()?.sources ?? {};
+    const isDark = Object.entries(sources).some(
+      ([id, source]) =>
+        DARK_BASE_MAP_SOURCE_IDS.includes(id) ||
+        ("url" in source &&
+          typeof source.url === "string" &&
+          DARK_BASE_MAP_SOURCE_URLS.includes(source.url))
+    );
+    return isDark ? "dark" : "light";
+  } catch {
+    // Style not ready
+    return "light";
+  }
+};
+
 /**
  * Zoom bands for hex density fills. Mapbox ranges are half-open:
  * layer is active when `minzoom ≤ zoom < maxzoom` (same as click/hover gating).
@@ -310,6 +317,8 @@ const DENSITY_OUTLINE_COLOR = "#FFFFFF";
 const ZERO_COUNT_FILL_COLOR = "rgba(0, 0, 0, 0)";
 const ZERO_COUNT_OUTLINE_COLOR = "rgba(0, 0, 0, 0)";
 const ZERO_COUNT_FILL_OPACITY = 0;
+/** Density colors carry their own alpha, so the layer opacity stays 1. */
+const DENSITY_FILL_OPACITY = 1;
 
 /** Neutral style while feature-state totals are computed in the background. */
 const getPlaceholderPaintProperties = (): HexFillPaint => ({
@@ -326,26 +335,16 @@ const getPlaceholderPaintProperties = (): HexFillPaint => ({
  * A real total of 0 paints fully transparent fill **and** outline (hexes with
  * no records in the time-slider window must not appear as empty polygons).
  *
- * Color and opacity breakpoints scale with {@link DENSITY_TOTAL_CAP} via
- * {@link DENSITY_COLOR_STOPS} / {@link DENSITY_OPACITY_STOPS}.
+ * Fill colors come from {@link DENSITY_COLOR_BANDS} for the given base map tone.
  */
 const getFeatureStatePaintProperties = (
-  cap: number = DENSITY_TOTAL_CAP
+  tone: BaseMapTone = "light"
 ): HexFillPaint => {
   const totalIsSet = buildFeatureStateTotalIsSetExpression();
   const hasCount = buildFeatureStateHasCountExpression();
   const sumExpr = buildFeatureStateTotalExpression();
-  const colorStops = buildDensityInterpolateStops(
-    DENSITY_COLOR_STOPS.map(({ ratio, color }) => ({ ratio, value: color })),
-    cap
-  );
-  const opacityStops = buildDensityInterpolateStops(
-    DENSITY_OPACITY_STOPS.map(({ ratio, opacity }) => ({
-      ratio,
-      value: opacity,
-    })),
-    cap
-  );
+  const [first, ...rest] = DENSITY_COLOR_BANDS[tone];
+  const bandStops = rest.flatMap(({ min, color }) => [min, color]);
   return {
     "fill-color": [
       "case",
@@ -353,7 +352,7 @@ const getFeatureStatePaintProperties = (
       PLACEHOLDER_FILL_COLOR,
       ["!", hasCount],
       ZERO_COUNT_FILL_COLOR,
-      ["interpolate", ["linear"], sumExpr, ...colorStops],
+      ["step", sumExpr, first.color, ...bandStops],
     ] as ExpressionSpecification,
     "fill-opacity": [
       "case",
@@ -361,7 +360,7 @@ const getFeatureStatePaintProperties = (
       PLACEHOLDER_FILL_OPACITY,
       ["!", hasCount],
       ZERO_COUNT_FILL_OPACITY,
-      ["interpolate", ["linear"], sumExpr, ...opacityStops],
+      DENSITY_FILL_OPACITY,
     ] as ExpressionSpecification,
     // Fully opaque white border when total > 0; transparent when total is 0
     // so empty hexes (after time filter) leave no ghost edges.
@@ -414,7 +413,7 @@ const addPmtilesSourceAndLayers = (
 
   // Density paint from the start (feature-state expressions). Unset totals
   // use the paint expression's unset branch until refreshDensity writes them.
-  const densityPaint = getFeatureStatePaintProperties();
+  const densityPaint = getFeatureStatePaintProperties(getBaseMapTone(map));
   PMTILE_LAYERS.forEach((layer) => {
     if (!map.getLayer(layer.id)) {
       addDataLayer(map, {
@@ -1305,7 +1304,7 @@ const PMTilesHexLayer: FC<PMTilesHexLayerProps> = ({
         applyHexLayerStyle(
           map,
           buildDensityLayerFilter(),
-          getFeatureStatePaintProperties()
+          getFeatureStatePaintProperties(getBaseMapTone(map))
         );
 
         const range = buildCountFilterRange(filterStartDate, filterEndDate, {
@@ -1445,8 +1444,8 @@ export default PMTilesHexLayer;
 
 export {
   FEATURE_STATE_TOTAL,
-  DENSITY_COLOR_STOPS,
-  DENSITY_OPACITY_STOPS,
+  DENSITY_COLOR_BANDS,
+  getBaseMapTone,
   PMTILE_LAYERS,
   pmtilesHitLayerId,
   ZERO_COUNT_FILL_OPACITY,
@@ -1463,7 +1462,6 @@ export {
   resolvePmtilesFeatureId,
   featureStateSessionKey,
   createFeatureStateTotalsSession,
-  buildDensityInterpolateStops,
   applyHexLayerStyle,
   getFeatureStatePaintProperties,
   getPlaceholderPaintProperties,
