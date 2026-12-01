@@ -203,8 +203,6 @@ const ReactMap = memo(
           clickTolerance: 15,
           localIdeographFontFamily:
             "'Open Sans', 'Open Sans CJK SC', sans-serif",
-          dragRotate: false, // disables mouse/drag rotation
-          pitchWithRotate: false, // optional: stops pitch changes tied to the rotate gesture
         });
 
         newMap.once(MapEventEnum.LOAD, () => {
@@ -235,6 +233,9 @@ const ReactMap = memo(
         map.setProjection(projection);
         // Stop drag cause map to rotate.
         map.dragRotate.disable();
+        // Keep pinch zoom but stop two-finger rotation and two-finger tilt.
+        map.touchZoomRotate.disableRotation();
+        map.touchPitch.disable();
 
         // No map may zoom out past one whole world, or mapbox repeats
         // longitudes and stops keeping the view centred.

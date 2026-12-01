@@ -21,6 +21,8 @@ vi.mock("@/components/map/mapbox/mapboxgl", () => {
     setMinZoom = (zoom: number) => void mocks.minZoomCalls.push(zoom);
     setProjection = vi.fn();
     dragRotate = { disable: vi.fn() };
+    touchZoomRotate = { disableRotation: vi.fn() };
+    touchPitch = { disable: vi.fn() };
     on = vi.fn();
     off = vi.fn();
     once = vi.fn();
