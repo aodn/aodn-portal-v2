@@ -8,7 +8,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { userEvent } from "@testing-library/user-event";
 import { Provider } from "react-redux";
@@ -54,16 +54,18 @@ const mockStatuses = (statuses: Record<string, string>) =>
     })
   );
 
+const newsTree = (url = "/", cards?: NewsCardData[]) => (
+  <Provider store={store}>
+    <ThemeProvider theme={portalTheme}>
+      <MemoryRouter initialEntries={[url]}>
+        <News cards={cards} />
+      </MemoryRouter>
+    </ThemeProvider>
+  </Provider>
+);
+
 const renderNews = (url = "/", cards?: NewsCardData[]) =>
-  render(
-    <Provider store={store}>
-      <ThemeProvider theme={portalTheme}>
-        <MemoryRouter initialEntries={[url]}>
-          <News cards={cards} />
-        </MemoryRouter>
-      </ThemeProvider>
-    </Provider>
-  );
+  render(newsTree(url, cards));
 
 const getPill = (label: string) =>
   screen.getByRole("button", { name: new RegExp(`^${label}$`) });
@@ -169,5 +171,37 @@ describe("News", () => {
     expect(await screen.findByText("Completed")).toBeInTheDocument();
     expect(screen.getAllByText("Ongoing")).toHaveLength(1);
     expect(screen.queryByText(/on going/i)).not.toBeInTheDocument();
+  });
+
+  it("drops the statuses of earlier cards when a new lookup fails", async () => {
+    const card: NewsCardData = {
+      ...imosCard,
+      id: 7,
+      title: "Reused card",
+      uuid: "reused-uuid",
+    };
+    const newCard: NewsCardData = {
+      ...imosCard,
+      id: 8,
+      title: "New card",
+      uuid: "new-uuid",
+    };
+    mockStatuses({ "reused-uuid": "completed" });
+    const { rerender } = renderNews("/", [card]);
+    expect(await screen.findByText("Completed")).toBeInTheDocument();
+
+    let failures = 0;
+    server.use(
+      http.get("*/api/v1/ogc/collections", () => {
+        failures += 1;
+        return new HttpResponse(null, { status: 503 });
+      })
+    );
+    rerender(newsTree("/", [card, newCard]));
+
+    // Hidden while the new lookup is pending, and after it gives up
+    expect(screen.queryByText("Completed")).not.toBeInTheDocument();
+    await waitFor(() => expect(failures).toBe(3), { timeout: 3000 });
+    expect(screen.queryByText("Completed")).not.toBeInTheDocument();
   });
 });
