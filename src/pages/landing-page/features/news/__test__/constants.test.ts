@@ -67,7 +67,9 @@ describe("getNewsCards", () => {
     const cards = getNewsCards(tab);
     expect(cards).toHaveLength(count);
     cards.forEach((card) => {
-      expect(card.link).toMatch(/\/details\/[\w-]+\?tab=summary$/);
+      expect(card.link).toMatch(
+        new RegExp(`/details/${card.uuid}\\?tab=summary$`)
+      );
     });
   });
 });

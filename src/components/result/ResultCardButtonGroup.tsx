@@ -7,6 +7,8 @@ import { DataAccessIcon } from "@/assets/icons/result/link";
 import { DownloadsIcon } from "@/assets/icons/result/download";
 import { DetailsIcon } from "@/assets/icons/result/details";
 import { OGCCollection } from "@/app/store/OGCCollectionDefinitions";
+import { DatasetStatus } from "@/app/store/datasetEnums";
+import { toDatasetStatus } from "@/utils/DatasetStatusUtils";
 import ResultCardButton, {
   DEFAULT_RESULT_CARD_BUTTON_SIZE,
   ResultCardButtonConfig,
@@ -24,13 +26,6 @@ interface ResultCardButtonGroupProps {
   onDetail?: (type: OpenType | undefined) => void;
   resultCardButtonConfig?: ResultCardButtonConfig;
 }
-
-// Lowercased status values accepted for each button, as the records use several
-// spellings for the same status and may combine codes into one string
-const Status = {
-  Ongoing: ["ongoing", "ongoing | historicalarchive"],
-  Completed: ["completed", "complete"],
-};
 
 // Rendered size per icon, chosen so each glyph measures the same ink box as the
 // design. They differ because each icon fills a different share of its viewBox.
@@ -59,8 +54,8 @@ const renderStatusButton = (
   size: ResultCardButtonSize,
   resultCardButtonConfig?: ResultCardButtonConfig
 ) => {
-  const status = content?.getStatus()?.toLowerCase().trim();
-  if (status && Status.Completed.includes(status)) {
+  const status = toDatasetStatus(content?.getStatus());
+  if (status === DatasetStatus.COMPLETED) {
     return (
       <ResultCardButton
         startIcon={TaskAltSharpIcon}
@@ -72,7 +67,7 @@ const renderStatusButton = (
       />
     );
   }
-  if (status && Status.Ongoing.includes(status)) {
+  if (status === DatasetStatus.ONGOING) {
     return (
       <ResultCardButton
         startIcon={TemporalIcon}

@@ -3,12 +3,20 @@ import { Box, Button, CardMedia, Typography, alpha } from "@mui/material";
 import EastIcon from "@mui/icons-material/East";
 import { portalTheme } from "@/styles";
 import { NewsCardData } from "@/pages/landing-page/features/news/constants";
+import { DatasetStatus } from "@/app/store/datasetEnums";
 
 interface NewsCardProps {
   news: NewsCardData;
+  // The dataset's status; no label is shown when it is unknown
+  status?: DatasetStatus;
 }
 
-const NewsCard: FC<NewsCardProps> = ({ news }) => {
+const STATUS_LABEL: Record<DatasetStatus, string> = {
+  [DatasetStatus.ONGOING]: "Ongoing",
+  [DatasetStatus.COMPLETED]: "Completed",
+};
+
+const NewsCard: FC<NewsCardProps> = ({ news, status }) => {
   const white = portalTheme.palette.common.white;
   return (
     <Box
@@ -56,33 +64,35 @@ const NewsCard: FC<NewsCardProps> = ({ news }) => {
           data-testid={`news-card-${news.id}`}
           sx={{ aspectRatio: "1.9", objectFit: "cover" }}
         />
-        <Typography
-          component="span"
-          sx={{
-            position: "absolute",
-            top: 14,
-            right: 13,
-            px: 1.5,
-            pt: 0,
-            pb: "3px",
-            minWidth: 77,
-            height: 28,
-            boxSizing: "border-box",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: "999px",
-            bgcolor: "rgba(14, 30, 42, 0.82)",
-            color: "#EAF3F8",
-            fontFamily: portalTheme.typography.body2Regular.fontFamily,
-            fontSize: 14,
-            fontWeight: 400,
-            lineHeight: "18px",
-            zIndex: 1,
-          }}
-        >
-          On going
-        </Typography>
+        {status && (
+          <Typography
+            component="span"
+            sx={{
+              position: "absolute",
+              top: 14,
+              right: 13,
+              px: 1.5,
+              pt: 0,
+              pb: "3px",
+              minWidth: 77,
+              height: 28,
+              boxSizing: "border-box",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: "999px",
+              bgcolor: "rgba(14, 30, 42, 0.82)",
+              color: "#EAF3F8",
+              fontFamily: portalTheme.typography.body2Regular.fontFamily,
+              fontSize: 14,
+              fontWeight: 400,
+              lineHeight: "18px",
+              zIndex: 1,
+            }}
+          >
+            {STATUS_LABEL[status]}
+          </Typography>
+        )}
       </Box>
       <Box
         sx={{

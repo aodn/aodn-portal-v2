@@ -9,6 +9,7 @@ import {
   getNewsCards,
   getFeaturedGroup,
 } from "@/pages/landing-page/features/news/constants";
+import useNewsCardStatuses from "@/pages/landing-page/features/news/useNewsCardStatuses";
 import useBreakpoint from "@/hooks/useBreakpoint";
 import useScrollToElement from "@/hooks/useScrollToElement";
 import { HEADER_HEIGHT, HEADER_HEIGHT_MOBILE } from "@/app/layout/constant";
@@ -30,6 +31,7 @@ const News: FC<NewsProps> = ({ cards = NEWS_CARDS_DATA }) => {
   const [searchParams] = useSearchParams();
   const featured = getFeaturedGroup(searchParams.get("featured"), cards);
   const [selected, setSelected] = useState(featured ?? SearchKeys.IMOS);
+  const statuses = useNewsCardStatuses(cards);
   const { isMobile } = useBreakpoint();
   // Stop below the sticky header so the whole section shows
   const { scrollToElement, elementRef } = useScrollToElement({
@@ -170,7 +172,7 @@ const News: FC<NewsProps> = ({ cards = NEWS_CARDS_DATA }) => {
       <Grid container spacing={3}>
         {getNewsCards(selected, cards).map((news) => (
           <Grid key={news.id} size={{ xs: 12, sm: 6, md: 4 }}>
-            <NewsCard news={news} />
+            <NewsCard news={news} status={statuses[news.uuid]} />
           </Grid>
         ))}
       </Grid>
