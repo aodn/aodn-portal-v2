@@ -19,8 +19,11 @@ interface Props {
   label?: string;
 }
 
-// Keep the badge clear of the point dot
-const POINT_BADGE_OFFSET: [number, number] = [-8, -8];
+// A point badge sits on the right of the pin head
+const POINT_BADGE_OFFSET: [number, number] = [
+  DRAW_SELECTION_SYMBOLOGY.POINT.HEIGHT / 2,
+  -DRAW_SELECTION_SYMBOLOGY.POINT.HEIGHT * 0.7,
+];
 const BOX_BADGE_OFFSET: [number, number] = [0, -4];
 
 function getCorner(feature: SelectionFeature): [number, number] {
@@ -56,7 +59,7 @@ export default function SelectionMarker({
     () =>
       new Marker({
         element,
-        anchor: "bottom-right",
+        anchor: isPoint ? "left" : "bottom-right",
         offset: isPoint ? POINT_BADGE_OFFSET : BOX_BADGE_OFFSET,
       }),
     [element, isPoint]

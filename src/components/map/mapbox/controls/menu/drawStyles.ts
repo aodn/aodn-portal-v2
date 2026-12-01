@@ -1,8 +1,9 @@
 import { DRAW_SELECTION_SYMBOLOGY } from "../../constants";
+import { POINT_PIN_IMAGE_ID } from "./pointPinImage";
 
 // MapboxDraw styles for the bbox, polygon and point tools, following the Figma design.
 // A feature is one of: a polygon being drawn, a finished polygon, a bbox or a point.
-const { BBOX, POLYGON_DRAWING, POLYGON_DONE, POINT, CORNER } =
+const { BBOX, POLYGON_DRAWING, POLYGON_DONE, CORNER } =
   DRAW_SELECTION_SYMBOLOGY;
 
 // Figma default line ends: flat caps and sharp corners
@@ -144,14 +145,15 @@ const drawStyles = [
     },
   },
   {
+    // The same pin as the point tool icon. Its tip marks the location.
     id: "gl-draw-point",
-    type: "circle",
+    type: "symbol",
     filter: isPlacedPoint,
-    paint: {
-      "circle-radius": POINT.RADIUS,
-      "circle-color": POINT.COLOR,
-      "circle-stroke-color": POINT.STROKE_COLOR,
-      "circle-stroke-width": POINT.STROKE_WIDTH,
+    layout: {
+      "icon-image": POINT_PIN_IMAGE_ID,
+      "icon-anchor": "bottom",
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
     },
   },
   {

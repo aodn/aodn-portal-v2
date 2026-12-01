@@ -524,6 +524,21 @@ describe("point selection tool", () => {
     expect(map.dragPan.disable).not.toHaveBeenCalled();
   });
 
+  it("listens for the missing pin image until unmount", () => {
+    const map = createMockMap();
+    const { unmount } = render(
+      <SpatialSelectionTool map={map} showPointTool />
+    );
+    const listener = vi
+      .mocked(map.on)
+      .mock.calls.find(([event]) => event === "styleimagemissing")?.[1];
+    expect(listener).toBeDefined();
+
+    unmount();
+
+    expect(map.off).toHaveBeenCalledWith("styleimagemissing", listener);
+  });
+
   it("numbers points apart from boxes and removes one point", () => {
     const features = [
       { id: "box", type: "Feature", properties: {}, geometry: square },

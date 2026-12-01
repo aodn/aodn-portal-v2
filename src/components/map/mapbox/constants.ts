@@ -92,9 +92,10 @@ export const DRAW_SELECTION_SYMBOLOGY = {
     FILL_COLOR: "#756AE9",
     FILL_OPACITY: 0.4,
   },
-  // A pinned point: a dot in the badge colour with a white ring
+  // A placed point: the point tool pin in the badge colour, with a white outline
   POINT: {
-    RADIUS: 7,
+    // Pin height in px. The pin tip marks the location.
+    HEIGHT: 30,
     COLOR: palette.primary1,
     STROKE_COLOR: palette.common.white,
     STROKE_WIDTH: 2,

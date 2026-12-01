@@ -18,6 +18,7 @@ import DrawPolygon from "./DrawPolygon";
 import DirectSelect from "./DirectSelect";
 import drawStyles from "./drawStyles";
 import SelectionMarker from "./SelectionMarker";
+import { addMissingPointPinImage } from "./pointPinImage";
 import { ControlProps } from "./Definition";
 import { BboxSelectionIcon } from "@/assets/icons/map/bbox_selection";
 import { switcherIconButtonSx } from "./MenuControl";
@@ -399,6 +400,11 @@ const SpatialSelectionTool: React.FC<SpatialSelectionToolProps> = ({
         publishDrawInteractionFromControl();
       };
 
+      // Placed points use the pin image. Add it when the map needs it.
+      const onImageMissing = (e: { id: string }) =>
+        addMissingPointPinImage(map, e.id);
+
+      map.on("styleimagemissing", onImageMissing);
       map.addControl(mapDraw as unknown as IControl);
       map.on("draw.create", onCreate);
       map.on("draw.delete", onUpdateOrDelete);
@@ -413,6 +419,7 @@ const SpatialSelectionTool: React.FC<SpatialSelectionToolProps> = ({
           map.off("draw.update", onUpdateOrDelete);
           map.off("draw.modechange", onModeChanged);
           map.off("draw.selectionchange", onSelectionChanged);
+          map.off("styleimagemissing", onImageMissing);
           map.removeControl(mapDraw as unknown as IControl);
           setMapDrawInteractionActive(map, false);
         } catch (ignored) {
