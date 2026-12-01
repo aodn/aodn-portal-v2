@@ -119,12 +119,9 @@ describe("News", () => {
     expect(screen.getAllByRole("button", { current: true })).toHaveLength(1);
   });
 
-  it("scrolls to the section only for a featured tab with cards", () => {
-    renderNews("/?featured=AIMS", [imosCard, aadCard]);
-    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
-    cleanup();
+  it("does not scroll to the section for a featured tab", () => {
     renderNews("/?featured=AAD", [imosCard, aadCard]);
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledOnce();
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("does not show the select organisation prompt", () => {
