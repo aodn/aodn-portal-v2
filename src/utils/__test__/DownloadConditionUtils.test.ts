@@ -4,6 +4,7 @@ import {
   getMultiPolygonFrom,
   getKeyFrom,
   hasResettableDownloadConditions,
+  POINT_BBOX_HALF_SIZE,
   resetDownloadConditions,
 } from "../DownloadConditionUtils";
 import {
@@ -12,6 +13,7 @@ import {
   DownloadConditionType,
   FormatCondition,
   KeyCondition,
+  PointCondition,
   PolygonCondition,
   IDownloadCondition,
 } from "../../pages/detail-page/context/DownloadDefinitions";
@@ -87,6 +89,36 @@ describe("DownloadConditionUtils", () => {
       expect(result).toEqual(expected);
     });
 
+    it("sends a point as a tiny square around it", () => {
+      const d = POINT_BBOX_HALF_SIZE;
+      const result = getMultiPolygonFrom([
+        new PointCondition("point1", [150, -30]),
+      ]);
+      expect(result).toEqual({
+        type: "MultiPolygon",
+        coordinates: [
+          [
+            [
+              [150 - d, -30 - d],
+              [150 + d, -30 - d],
+              [150 + d, -30 + d],
+              [150 - d, -30 + d],
+              [150 - d, -30 - d],
+            ],
+          ],
+        ],
+      });
+    });
+
+    it("sends points together with bboxes", () => {
+      const result = getMultiPolygonFrom([
+        new BBoxCondition("bbox1", [100, 0, 101, 1]),
+        new PointCondition("point1", [150, -30]),
+        new PointCondition("point2", [151, -31]),
+      ]) as MultiPolygon;
+      expect(result.coordinates).toHaveLength(3);
+    });
+
     it("should throw an error if any BBox condition has an invalid bounding box", () => {
       const conditions: IDownloadCondition[] = [
         new BBoxCondition("id1", [100.0, 0.0, 101.0, 1.0, 0.0, 1.0]), // Invalid BBox
@@ -148,9 +180,10 @@ describe("DownloadConditionUtils", () => {
     // This is the actual logic behind the map's "Reset Selections" button
     // (MapPanel.handleResetSelections) — it must clear bbox, polygon, and
     // date range together, in one call, while leaving format/key untouched.
-    it("clears bbox, polygon, and date range together, leaves format/key alone", () => {
+    it("clears bbox, polygon, point and date range together, leaves format/key alone", () => {
       const bboxRemove = vi.fn();
       const polygonRemove = vi.fn();
+      const pointRemove = vi.fn();
       const dateRangeRemove = vi.fn();
       const formatRemove = vi.fn();
       const keyRemove = vi.fn();
@@ -166,6 +199,7 @@ describe("DownloadConditionUtils", () => {
           ],
           polygonRemove
         ),
+        new PointCondition("point1", [150, -30], pointRemove),
         new DateRangeCondition(
           "date1",
           "2024-01-01",
@@ -181,6 +215,7 @@ describe("DownloadConditionUtils", () => {
 
       expect(bboxRemove).toHaveBeenCalledTimes(1);
       expect(polygonRemove).toHaveBeenCalledTimes(1);
+      expect(pointRemove).toHaveBeenCalledTimes(1);
       expect(dateRangeRemove).toHaveBeenCalledTimes(1);
       expect(formatRemove).not.toHaveBeenCalled();
       expect(keyRemove).not.toHaveBeenCalled();
@@ -189,6 +224,7 @@ describe("DownloadConditionUtils", () => {
       expect(clearDownloadConditions).toHaveBeenCalledWith([
         DownloadConditionType.BBOX,
         DownloadConditionType.POLYGON,
+        DownloadConditionType.POINT,
         DownloadConditionType.DATE_RANGE,
       ]);
     });
@@ -205,6 +241,7 @@ describe("DownloadConditionUtils", () => {
       expect(clearDownloadConditions).toHaveBeenCalledWith([
         DownloadConditionType.BBOX,
         DownloadConditionType.POLYGON,
+        DownloadConditionType.POINT,
         DownloadConditionType.DATE_RANGE,
       ]);
     });
@@ -215,6 +252,14 @@ describe("DownloadConditionUtils", () => {
       expect(
         hasResettableDownloadConditions([
           new DateRangeCondition("date1", "2024-01-01", "2024-12-31"),
+        ])
+      ).toBe(true);
+    });
+
+    it("is true when only a point is present", () => {
+      expect(
+        hasResettableDownloadConditions([
+          new PointCondition("point1", [150, -30]),
         ])
       ).toBe(true);
     });

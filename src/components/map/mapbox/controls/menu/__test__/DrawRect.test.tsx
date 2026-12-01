@@ -1,8 +1,16 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import type { Map as Mapbox } from "mapbox-gl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MapboxDraw from "@mapbox/mapbox-gl-draw";
 import DrawRect, {
+  DRAW_POINT_MODE,
   DRAW_POLYGON_MODE,
   DRAW_RECTANGLE_MODE,
 } from "@/components/map/mapbox/controls/menu/DrawRect";
@@ -447,4 +455,139 @@ it("moves the box marker during dragging before draw.update and cleans up the li
   unmount();
   expect(map.off).toHaveBeenCalledWith("draw.render", renderListener);
   mocks.draw.getAll.mockReturnValue({ features: [] });
+});
+
+describe("point selection tool", () => {
+  const POINT_BUTTON = "draw-point-menu-button";
+  const square = {
+    type: "Polygon",
+    coordinates: [
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [0, 0],
+      ],
+    ],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.currentMode = "simple_select";
+    mocks.draw.getMode.mockImplementation(() => mocks.currentMode);
+    mocks.draw.changeMode.mockImplementation((mode: string) => {
+      mocks.currentMode = mode;
+    });
+  });
+
+  afterEach(() => {
+    mocks.draw.getAll.mockReturnValue({ features: [] });
+  });
+
+  it("is hidden unless showPointTool is set", () => {
+    const { unmount } = render(<DrawRect map={createMockMap()} />);
+    expect(screen.queryByTestId(POINT_BUTTON)).not.toBeInTheDocument();
+    unmount();
+
+    render(<DrawRect map={createMockMap()} showPointTool />);
+    expect(screen.getByTestId(POINT_BUTTON)).toBeInTheDocument();
+  });
+
+  it("turns point mode on, then off when clicked again", () => {
+    const user = userEvent.setup();
+    render(<DrawRect map={createMockMap()} showPointTool />);
+
+    user.click(screen.getByTestId(POINT_BUTTON));
+
+    return waitFor(() => {
+      expect(mocks.draw.changeMode).toHaveBeenLastCalledWith(DRAW_POINT_MODE);
+    }).then(() => {
+      user.click(screen.getByTestId(POINT_BUTTON));
+      return waitFor(() => {
+        expect(mocks.draw.changeMode).toHaveBeenLastCalledWith("simple_select");
+      });
+    });
+  });
+
+  it("keeps map panning on in point mode", () => {
+    const map = createMockMap();
+    render(<DrawRect map={map} showPointTool />);
+    const listener = vi
+      .mocked(map.on)
+      .mock.calls.find(
+        ([event]) => event === "draw.modechange"
+      )?.[1] as unknown as (event: { mode: string }) => void;
+
+    act(() => listener({ mode: DRAW_POINT_MODE }));
+
+    expect(map.dragPan.disable).not.toHaveBeenCalled();
+  });
+
+  it("numbers points apart from boxes and removes one point", () => {
+    const features = [
+      { id: "box", type: "Feature", properties: {}, geometry: square },
+      {
+        id: "point",
+        type: "Feature",
+        properties: { selectionType: "point" },
+        geometry: { type: "Point", coordinates: [150, -30] },
+      },
+      {
+        id: "point-2",
+        type: "Feature",
+        properties: { selectionType: "point" },
+        geometry: { type: "Point", coordinates: [151, -31] },
+      },
+    ];
+    mocks.draw.getAll.mockReturnValue({ features });
+    const onChangeFeatures = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <DrawRect
+        map={createMockMap()}
+        onChangeFeatures={onChangeFeatures}
+        showPointTool
+      />
+    );
+
+    expect(screen.getByLabelText("Selection 1")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Selection 2")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Point 1")).toBeInTheDocument();
+    expect(screen.getByLabelText("Point 2")).toBeInTheDocument();
+    expect(onChangeFeatures).toHaveBeenLastCalledWith(
+      features,
+      expect.any(Function)
+    );
+
+    user.click(screen.getByRole("button", { name: "Remove point 1" }));
+
+    return waitFor(() => {
+      expect(mocks.draw.delete).toHaveBeenCalledWith("point");
+    });
+  });
+
+  it("skips the empty point the tool keeps before a click", () => {
+    mocks.draw.getAll.mockReturnValue({
+      features: [
+        {
+          id: "empty",
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Point", coordinates: [] },
+        },
+      ],
+    });
+    const onChangeFeatures = vi.fn();
+    render(
+      <DrawRect
+        map={createMockMap()}
+        onChangeFeatures={onChangeFeatures}
+        showPointTool
+      />
+    );
+
+    expect(onChangeFeatures).toHaveBeenLastCalledWith([], expect.any(Function));
+    expect(screen.queryByLabelText("Point 1")).not.toBeInTheDocument();
+  });
 });

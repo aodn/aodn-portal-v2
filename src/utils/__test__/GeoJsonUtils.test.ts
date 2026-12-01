@@ -1,7 +1,9 @@
 import {
   combineBBoxesToMultiPolygon,
   combineToMultiPolygon,
+  isValidPointFeature,
   isValidPolygonFeature,
+  isValidSelectionFeature,
 } from "../GeoJsonUtils";
 import { MultiPolygon } from "geojson";
 
@@ -192,5 +194,63 @@ describe("isValidPolygonFeature", () => {
         },
       })
     ).toBe(true);
+  });
+});
+
+describe("isValidPointFeature", () => {
+  it("accepts a placed point", () => {
+    expect(
+      isValidPointFeature({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [150, -30] },
+      })
+    ).toBe(true);
+  });
+
+  it("rejects the empty point the tool keeps before a click", () => {
+    expect(
+      isValidPointFeature({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [] },
+      })
+    ).toBe(false);
+    expect(isValidPointFeature(null)).toBe(false);
+  });
+});
+
+describe("isValidSelectionFeature", () => {
+  it("accepts a point or a polygon, not a line", () => {
+    expect(
+      isValidSelectionFeature({
+        geometry: { type: "Point", coordinates: [150, -30] },
+      })
+    ).toBe(true);
+    expect(
+      isValidSelectionFeature({
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [0, 0],
+              [1, 0],
+              [1, 1],
+              [0, 1],
+              [0, 0],
+            ],
+          ],
+        },
+      })
+    ).toBe(true);
+    expect(
+      isValidSelectionFeature({
+        geometry: {
+          type: "LineString",
+          coordinates: [
+            [0, 0],
+            [1, 1],
+          ],
+        },
+      })
+    ).toBe(false);
   });
 });

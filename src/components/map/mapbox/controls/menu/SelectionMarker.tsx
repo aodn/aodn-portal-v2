@@ -4,18 +4,30 @@ import { Box, IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { Map as MapboxMap, Marker } from "mapbox-gl";
 import type MapboxDraw from "@mapbox/mapbox-gl-draw";
-import type { Feature, Polygon, MultiPolygon } from "geojson";
+import type { Feature, Polygon, MultiPolygon, Point } from "geojson";
 import { DRAW_SELECTION_SYMBOLOGY } from "../../constants";
+
+type SelectionFeature = Feature<Polygon | MultiPolygon | Point>;
 
 interface Props {
   map: MapboxMap;
   draw: MapboxDraw;
-  feature: Feature<Polygon | MultiPolygon>;
+  feature: SelectionFeature;
   number: number;
   onRemove: (id: string) => void;
+  // Word used in the badge labels, e.g. "Selection 1" or "Point 1"
+  label?: string;
 }
 
-function getCorner(feature: Feature<Polygon | MultiPolygon>): [number, number] {
+// Keep the badge clear of the point dot
+const POINT_BADGE_OFFSET: [number, number] = [-8, -8];
+const BOX_BADGE_OFFSET: [number, number] = [0, -4];
+
+function getCorner(feature: SelectionFeature): [number, number] {
+  if (feature.geometry.type === "Point") {
+    const [lon, lat] = feature.geometry.coordinates;
+    return [lon, lat];
+  }
   const rings =
     feature.geometry.type === "Polygon"
       ? feature.geometry.coordinates
@@ -36,11 +48,18 @@ export default function SelectionMarker({
   feature,
   number,
   onRemove,
+  label = "Selection",
 }: Props) {
+  const isPoint = feature.geometry.type === "Point";
   const element = useMemo(() => document.createElement("div"), []);
   const marker = useMemo(
-    () => new Marker({ element, anchor: "bottom-right", offset: [0, -4] }),
-    [element]
+    () =>
+      new Marker({
+        element,
+        anchor: "bottom-right",
+        offset: isPoint ? POINT_BADGE_OFFSET : BOX_BADGE_OFFSET,
+      }),
+    [element, isPoint]
   );
 
   useEffect(() => {
@@ -72,9 +91,10 @@ export default function SelectionMarker({
       if (
         current &&
         (current.geometry.type === "Polygon" ||
-          current.geometry.type === "MultiPolygon")
+          current.geometry.type === "MultiPolygon" ||
+          current.geometry.type === "Point")
       ) {
-        marker.setLngLat(getCorner(current as Feature<Polygon | MultiPolygon>));
+        marker.setLngLat(getCorner(current as SelectionFeature));
       }
     };
     marker.setLngLat(getCorner(feature));
@@ -103,12 +123,12 @@ export default function SelectionMarker({
         fontWeight: 600,
       }}
     >
-      <span aria-label={`Selection ${number}`}>{number}</span>
+      <span aria-label={`${label} ${number}`}>{number}</span>
       <IconButton
         size="small"
         color="inherit"
-        aria-label={`Remove selection ${number}`}
-        title={`Remove selection ${number}`}
+        aria-label={`Remove ${label.toLowerCase()} ${number}`}
+        title={`Remove ${label.toLowerCase()} ${number}`}
         onClick={(event) => {
           event.stopPropagation();
           onRemove(String(feature.id));

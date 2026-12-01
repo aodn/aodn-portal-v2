@@ -1,8 +1,8 @@
 import { DRAW_SELECTION_SYMBOLOGY } from "../../constants";
 
-// MapboxDraw styles for the bbox and polygon tools, following the Figma design.
-// A feature is one of: a polygon being drawn, a finished polygon, or a bbox.
-const { BBOX, POLYGON_DRAWING, POLYGON_DONE, CORNER } =
+// MapboxDraw styles for the bbox, polygon and point tools, following the Figma design.
+// A feature is one of: a polygon being drawn, a finished polygon, a bbox or a point.
+const { BBOX, POLYGON_DRAWING, POLYGON_DONE, POINT, CORNER } =
   DRAW_SELECTION_SYMBOLOGY;
 
 // Figma default line ends: flat caps and sharp corners
@@ -32,6 +32,12 @@ const isHandle = [
   geometry("Point"),
   ["any", ["==", ["get", "meta"], "vertex"], ["==", ["get", "meta"], "corner"]],
   ["!=", ["get", "mode"], "simple_select"],
+];
+// A point the user placed. Handles are points too, but with a different meta.
+const isPlacedPoint = [
+  "all",
+  geometry("Point"),
+  ["==", ["get", "meta"], "feature"],
 ];
 const drawEdge = (kind: string) => [
   "all",
@@ -135,6 +141,17 @@ const drawStyles = [
       "circle-color": CORNER.COLOR,
       "circle-stroke-color": CORNER.STROKE_COLOR,
       "circle-stroke-width": CORNER.STROKE_WIDTH,
+    },
+  },
+  {
+    id: "gl-draw-point",
+    type: "circle",
+    filter: isPlacedPoint,
+    paint: {
+      "circle-radius": POINT.RADIUS,
+      "circle-color": POINT.COLOR,
+      "circle-stroke-color": POINT.STROKE_COLOR,
+      "circle-stroke-width": POINT.STROKE_WIDTH,
     },
   },
   {

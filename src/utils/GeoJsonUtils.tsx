@@ -167,3 +167,18 @@ export const isValidPolygonFeature = (feature: any): boolean => {
 
   return false;
 };
+
+// A placed point. MapboxDraw keeps an empty point while the point tool waits
+// for a click, so that one is not valid.
+export const isValidPointFeature = (feature: any): boolean => {
+  const geom = feature?.geometry;
+  if (!geom || geom.type !== "Point" || !Array.isArray(geom.coordinates)) {
+    return false;
+  }
+  const [lon, lat] = geom.coordinates;
+  return Number.isFinite(lon) && Number.isFinite(lat);
+};
+
+// Any shape the map selection tools can make: bbox, polygon or point
+export const isValidSelectionFeature = (feature: any): boolean =>
+  isValidPolygonFeature(feature) || isValidPointFeature(feature);
