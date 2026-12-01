@@ -46,7 +46,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/ogc/collections?filter=id+IN+(%2778d588ed-79dd-47e2-b806-d39025194e7e%27,%27b299cdcd-3dee-48aa-abdd-e0fcdbb9cadc%27,%27bdb84466-dc53-49ad-a60f-83d9fa0baed5%27,%270887cb5b-b443-4e08-a169-038208109466%27,%274a12a8c0-c573-11dc-b99b-00008a07204e%27,%27fd3d74b0-0234-4864-bbc6-751c44e41f5e%27,%27bf3bdbd7-7058-429a-b8ab-0f2ac2cbcf85%27,%27fc8bbadc-3242-06db-e043-08114f8c34f5%27,%2767984a64-c5bd-485d-8ace-7b0b22806ffa%27,%272d71917c-dbd6-4c28-b3c7-918fd0b8c0d9%27,%27c38d2227-25c0-4d1e-adbc-bddb4aac1929%27,%27d9a67694-d803-46ca-8f4b-63fc12d51bd1%27,%277ff1f558-8ef4-427b-9696-007b76aab2c6%27,%2761a348f7-077f-476a-b8a2-b8e3feb2a304%27,%27a05f7892-eef2-7506-e044-00144fdd4fa6%27)&properties=id,status",
+      "url": "/api/v1/ogc/collections?filter=id+IN+(%2778d588ed-79dd-47e2-b806-d39025194e7e%27,%27b299cdcd-3dee-48aa-abdd-e0fcdbb9cadc%27,%27bdb84466-dc53-49ad-a60f-83d9fa0baed5%27,%270887cb5b-b443-4e08-a169-038208109466%27,%274a12a8c0-c573-11dc-b99b-00008a07204e%27,%27fd3d74b0-0234-4864-bbc6-751c44e41f5e%27,%27bf3bdbd7-7058-429a-b8ab-0f2ac2cbcf85%27,%27fc8bbadc-3242-06db-e043-08114f8c34f5%27,%2767984a64-c5bd-485d-8ace-7b0b22806ffa%27,%272d71917c-dbd6-4c28-b3c7-918fd0b8c0d9%27,%27c38d2227-25c0-4d1e-adbc-bddb4aac1929%27,%27d9a67694-d803-46ca-8f4b-63fc12d51bd1%27,%277ff1f558-8ef4-427b-9696-007b76aab2c6%27,%2761a348f7-077f-476a-b8a2-b8e3feb2a304%27,%27a05f7892-eef2-7506-e044-00144fdd4fa6%27)+AND+page_size%3D15&properties=id,status",
       "status": 200,
       "contentType": "application/json",
       "file": "get-collections-4e5f7165.json"

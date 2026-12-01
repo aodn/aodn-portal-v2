@@ -326,7 +326,13 @@ const fetchCollectionStatusesNoStore = createAsyncThunk<
 >("search/fetchCollectionStatusesNoStore", (uuids: string[], thunkApi: any) =>
   ogcAxiosWithRetry
     .get<string>("/ogc/collections", {
-      params: { filter: createFilterString(uuids), properties: "id,status" },
+      params: {
+        filter: appendFilter(
+          createFilterString(uuids),
+          `page_size=${uuids.length}`
+        ),
+        properties: "id,status",
+      },
       signal: thunkApi.signal,
       "axios-retry": { retries: 2, retryDelay: (n: number) => 500 * n },
     })

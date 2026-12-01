@@ -48,7 +48,7 @@ describe("fetchCollectionStatusesNoStore", () => {
     expect(requests).toBe(1);
     expect(requestedUrl?.searchParams.get("properties")).toBe("id,status");
     expect(requestedUrl?.searchParams.get("filter")).toBe(
-      "id IN ('a','b','c')"
+      "id IN ('a','b','c') AND page_size=3"
     );
   });
 
