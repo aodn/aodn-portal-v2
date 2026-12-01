@@ -401,7 +401,7 @@ describe("MapUtils", () => {
       expect(isMapDrawModeActive(map)).toBe(true);
     });
 
-    it("honours the DrawRect interaction flag for immediate suppression", () => {
+    it("honours the SpatialSelectionTool interaction flag for immediate suppression", () => {
       const map = { _controls: [] } as unknown as MapboxMap;
       expect(isMapDrawModeActive(map)).toBe(false);
 

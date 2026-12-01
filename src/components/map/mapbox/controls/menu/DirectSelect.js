@@ -5,8 +5,8 @@ import MapboxDraw from "@mapbox/mapbox-gl-draw";
 // (the handles between two vertices, which add a new vertex when dragged).
 const defaultDirectSelect = MapboxDraw.modes.direct_select;
 
-// DrawRect tags each shape with selectionType "bbox" or "polygon".
-// Untagged shapes are treated as bounding boxes, same as in DrawRect.
+// SpatialSelectionTool tags each shape with selectionType "bbox", "polygon" or "point".
+// Untagged shapes are treated as bounding boxes, same as in SpatialSelectionTool.
 const isBoundingBox = (feature) =>
   (feature.properties.selectionType ?? "bbox") === "bbox";
 

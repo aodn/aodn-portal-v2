@@ -48,9 +48,9 @@ import DisplayCoordinate from "../map/mapbox/controls/DisplayCoordinate";
 import MenuControlGroup from "../map/mapbox/controls/menu/MenuControlGroup";
 import BaseMapSwitcher from "../map/mapbox/controls/menu/BaseMapSwitcher";
 import MenuControl from "../map/mapbox/controls/menu/MenuControl";
-import DrawRect, {
+import SpatialSelectionTool, {
   SelectionFeature,
-} from "../map/mapbox/controls/menu/DrawRect";
+} from "@/components/map/mapbox/controls/menu/SpatialSelectionTool";
 import ResetSelections from "../map/mapbox/controls/menu/ResetSelections";
 import {
   cssFontFamilyToMapboxTextFont,
@@ -780,7 +780,7 @@ const LocationFilter: FC<LocationFilterProps> = () => {
                   <MenuControl menu={<BaseMapSwitcher />} />
                   <MenuControl
                     menu={
-                      <DrawRect
+                      <SpatialSelectionTool
                         features={drawFeatures}
                         onChangeFeatures={handleFeaturesChange}
                       />

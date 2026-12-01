@@ -34,7 +34,7 @@ import { setMapDrawInteractionActive } from "@/utils/MapUtils";
 
 export type SelectionFeature = Feature<Polygon | MultiPolygon | Point>;
 
-interface DrawControlProps extends ControlProps {
+interface SpatialSelectionToolProps extends ControlProps {
   onChangeFeatures?: (
     features: SelectionFeature[],
     removeFeature: (id: string) => void
@@ -54,7 +54,7 @@ const DRAW_POINT_MODE = "draw_point";
 const DRAWING_MODES = [DRAW_RECTANGLE_MODE, DRAW_POLYGON_MODE, DRAW_POINT_MODE];
 type SelectionTool = "bbox" | "polygon" | "point";
 
-const DrawRect: React.FC<DrawControlProps> = ({
+const SpatialSelectionTool: React.FC<SpatialSelectionToolProps> = ({
   map,
   onChangeFeatures,
   features = [],
@@ -565,7 +565,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
             open={showPointTooltip}
             anchorEl={pointAnchorRef}
             title="Point Selection"
-            description="Click on the map to place a point. You get the data at that location."
+            description="Use point tool to place a point as selection."
             icon={<PointSelectionIcon />}
             onClose={handleClosePointTooltip}
             hideIconOnSmallScreen
@@ -577,4 +577,4 @@ const DrawRect: React.FC<DrawControlProps> = ({
 };
 
 export { DRAW_RECTANGLE_MODE, DRAW_POLYGON_MODE, DRAW_POINT_MODE };
-export default DrawRect;
+export default SpatialSelectionTool;

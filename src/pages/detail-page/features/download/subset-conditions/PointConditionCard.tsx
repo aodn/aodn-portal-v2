@@ -15,8 +15,8 @@ interface PointConditionCardProps {
 }
 
 const SOFT_SHADOW = "1px 1px 4px 0 rgba(0, 0, 0, 0.10)";
-// 4 decimals is about 11 m, close enough to show where the point is
-const COORD_DECIMALS = 4;
+// Coordinates are shown with 2 decimals
+const COORD_DECIMALS = 2;
 
 const Coord: FC<{ label: string; value: number }> = ({ label, value }) => (
   <Stack direction="row" spacing={0.5} alignItems="baseline">

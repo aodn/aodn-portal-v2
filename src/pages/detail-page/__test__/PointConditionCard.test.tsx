@@ -22,12 +22,12 @@ describe("PointConditionCard", () => {
     vi.clearAllMocks();
   });
 
-  it("shows each point as lat and lon with 4 decimals", () => {
+  it("shows each point as lat and lon with 2 decimals", () => {
     render(<PointConditionCard pointConditions={points} />);
 
     const first = within(screen.getByTestId("point-row-1"));
-    expect(first.getByText("-33.8679")).toBeInTheDocument();
-    expect(first.getByText("151.2123")).toBeInTheDocument();
+    expect(first.getByText("-33.87")).toBeInTheDocument();
+    expect(first.getByText("151.21")).toBeInTheDocument();
     expect(screen.getByTestId("point-row-2")).toBeInTheDocument();
   });
 

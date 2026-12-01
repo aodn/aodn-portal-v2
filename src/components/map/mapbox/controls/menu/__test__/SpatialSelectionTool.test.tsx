@@ -9,11 +9,11 @@ import { userEvent } from "@testing-library/user-event";
 import type { Map as Mapbox } from "mapbox-gl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MapboxDraw from "@mapbox/mapbox-gl-draw";
-import DrawRect, {
+import SpatialSelectionTool, {
   DRAW_POINT_MODE,
   DRAW_POLYGON_MODE,
   DRAW_RECTANGLE_MODE,
-} from "@/components/map/mapbox/controls/menu/DrawRect";
+} from "@/components/map/mapbox/controls/menu/SpatialSelectionTool";
 import drawStyles from "@/components/map/mapbox/controls/menu/drawStyles";
 
 const mocks = vi.hoisted(() => ({
@@ -84,7 +84,7 @@ const createMockMap = () => {
   } as unknown as Mapbox;
 };
 
-describe("DrawRect selection tool toggles", () => {
+describe("SpatialSelectionTool toggles", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.currentMode = "simple_select";
@@ -95,7 +95,7 @@ describe("DrawRect selection tool toggles", () => {
   });
 
   it("disables bounding box drawing when the active tool is clicked again", () => {
-    render(<DrawRect map={createMockMap()} />);
+    render(<SpatialSelectionTool map={createMockMap()} />);
     const button = screen.getByRole("button", { name: "draw-rect-menu" });
 
     fireEvent.click(button);
@@ -107,7 +107,7 @@ describe("DrawRect selection tool toggles", () => {
 
   it("leaves interaction restoration to BBOX mode on completion", () => {
     const map = createMockMap();
-    render(<DrawRect map={map} />);
+    render(<SpatialSelectionTool map={map} />);
     fireEvent.click(screen.getByRole("button", { name: "draw-rect-menu" }));
     // API changeMode is silent: only internal completion fires modechange.
     const listener = vi
@@ -121,7 +121,7 @@ describe("DrawRect selection tool toggles", () => {
   });
 
   it("disables polygon drawing when the active tool is clicked again", () => {
-    render(<DrawRect map={createMockMap()} />);
+    render(<SpatialSelectionTool map={createMockMap()} />);
     const button = screen.getByRole("button", {
       name: "polygon-selection-menu",
     });
@@ -134,7 +134,7 @@ describe("DrawRect selection tool toggles", () => {
   });
 });
 
-describe("DrawRect keyboard delete", () => {
+describe("SpatialSelectionTool keyboard delete", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.currentMode = "simple_select";
@@ -174,7 +174,7 @@ describe("DrawRect keyboard delete", () => {
     });
 
     const map = createMockMap();
-    render(<DrawRect map={map} />);
+    render(<SpatialSelectionTool map={map} />);
 
     // Let the 100ms mode-polling interval flip hasFeatures to true
     act(() => {
@@ -217,7 +217,7 @@ describe("DrawRect keyboard delete", () => {
     mocks.draw.getSelectedIds.mockReturnValue(["feature-1"]);
 
     const map = createMockMap();
-    render(<DrawRect map={map} />);
+    render(<SpatialSelectionTool map={map} />);
 
     act(() => {
       vi.advanceTimersByTime(100);
@@ -256,7 +256,7 @@ describe("DrawRect keyboard delete", () => {
     });
     mocks.draw.getSelectedIds.mockReturnValue(["feature-1"]);
 
-    render(<DrawRect map={createMockMap()} />);
+    render(<SpatialSelectionTool map={createMockMap()} />);
 
     act(() => {
       vi.advanceTimersByTime(100);
@@ -279,7 +279,7 @@ describe("DrawRect keyboard delete", () => {
   it("ignores Delete when no features exist", () => {
     vi.useFakeTimers();
     const map = createMockMap();
-    render(<DrawRect map={map} />);
+    render(<SpatialSelectionTool map={map} />);
 
     act(() => {
       vi.advanceTimersByTime(100);
@@ -329,7 +329,7 @@ describe("selection labels and individual removal", () => {
     const mapClick = vi.fn();
     map.getContainer().addEventListener("click", mapClick);
     const { unmount } = render(
-      <DrawRect map={map} onChangeFeatures={onChangeFeatures} />
+      <SpatialSelectionTool map={map} onChangeFeatures={onChangeFeatures} />
     );
     expect(
       screen.getByRole("button", { name: "Remove selection 2" })
@@ -363,7 +363,7 @@ describe("selection colours", () => {
   });
 
   it("draws bbox and polygon selections with the draw styles", () => {
-    render(<DrawRect map={createMockMap()} />);
+    render(<SpatialSelectionTool map={createMockMap()} />);
 
     expect(MapboxDraw).toHaveBeenLastCalledWith(
       expect.objectContaining({ styles: drawStyles })
@@ -392,7 +392,7 @@ describe("selection colours", () => {
         },
       ],
     });
-    render(<DrawRect map={createMockMap()} />);
+    render(<SpatialSelectionTool map={createMockMap()} />);
 
     // DRAW_SELECTION_SYMBOLOGY.BADGE_COLOR is palette.primary1 #3B6E8F
     expect(screen.getByLabelText("Selection 1").parentElement).toHaveStyle({
@@ -423,7 +423,7 @@ it("moves the box marker during dragging before draw.update and cleans up the li
   const map = createMockMap();
   const onChangeFeatures = vi.fn();
   const { unmount } = render(
-    <DrawRect map={map} onChangeFeatures={onChangeFeatures} />
+    <SpatialSelectionTool map={map} onChangeFeatures={onChangeFeatures} />
   );
   const renderListener = vi
     .mocked(map.on)
@@ -486,17 +486,17 @@ describe("point selection tool", () => {
   });
 
   it("is hidden unless showPointTool is set", () => {
-    const { unmount } = render(<DrawRect map={createMockMap()} />);
+    const { unmount } = render(<SpatialSelectionTool map={createMockMap()} />);
     expect(screen.queryByTestId(POINT_BUTTON)).not.toBeInTheDocument();
     unmount();
 
-    render(<DrawRect map={createMockMap()} showPointTool />);
+    render(<SpatialSelectionTool map={createMockMap()} showPointTool />);
     expect(screen.getByTestId(POINT_BUTTON)).toBeInTheDocument();
   });
 
   it("turns point mode on, then off when clicked again", () => {
     const user = userEvent.setup();
-    render(<DrawRect map={createMockMap()} showPointTool />);
+    render(<SpatialSelectionTool map={createMockMap()} showPointTool />);
 
     user.click(screen.getByTestId(POINT_BUTTON));
 
@@ -512,7 +512,7 @@ describe("point selection tool", () => {
 
   it("keeps map panning on in point mode", () => {
     const map = createMockMap();
-    render(<DrawRect map={map} showPointTool />);
+    render(<SpatialSelectionTool map={map} showPointTool />);
     const listener = vi
       .mocked(map.on)
       .mock.calls.find(
@@ -544,7 +544,7 @@ describe("point selection tool", () => {
     const onChangeFeatures = vi.fn();
     const user = userEvent.setup();
     render(
-      <DrawRect
+      <SpatialSelectionTool
         map={createMockMap()}
         onChangeFeatures={onChangeFeatures}
         showPointTool
@@ -580,7 +580,7 @@ describe("point selection tool", () => {
     });
     const onChangeFeatures = vi.fn();
     render(
-      <DrawRect
+      <SpatialSelectionTool
         map={createMockMap()}
         onChangeFeatures={onChangeFeatures}
         showPointTool

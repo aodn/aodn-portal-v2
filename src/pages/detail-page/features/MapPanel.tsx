@@ -14,9 +14,9 @@ import NavigationControl from "../../../components/map/mapbox/controls/Navigatio
 import ScaleControl from "../../../components/map/mapbox/controls/ScaleControl";
 import MapBox, { BaseMapPreference } from "../../../components/map/mapbox/Map";
 import Layers from "../../../components/map/mapbox/layers/Layers";
-import DrawRect, {
+import SpatialSelectionTool, {
   SelectionFeature,
-} from "../../../components/map/mapbox/controls/menu/DrawRect";
+} from "@/components/map/mapbox/controls/menu/SpatialSelectionTool";
 import { LngLatBounds, MapEvent } from "mapbox-gl";
 import BaseMapSwitcher from "../../../components/map/mapbox/controls/menu/BaseMapSwitcher";
 import MenuControl from "../../../components/map/mapbox/controls/menu/MenuControl";
@@ -814,7 +814,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
                 <MenuControl
                   visible={isSubsettingSupported(SubsettingType.DrawRect)}
                   menu={
-                    <DrawRect
+                    <SpatialSelectionTool
                       onChangeFeatures={handleFeaturesChange}
                       features={drawFeatures}
                       showPointTool
