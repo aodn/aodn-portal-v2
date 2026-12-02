@@ -10,7 +10,10 @@ import MapPanel from "../features/MapPanel";
 const BASE_MAP_KEY = "detail_page_base_map_id";
 
 const mocks = vi.hoisted(() => ({
-  nullComponent: () => ({ default: () => null }),
+  nullComponent: async (importOriginal: () => Promise<object>) => ({
+    ...(await importOriginal()),
+    default: () => null,
+  }),
   collection: {
     id: "collection-1",
     getDatasetType: () => ["parquet"],
@@ -48,18 +51,31 @@ vi.mock("@/components/map/mapbox/Map", async (importOriginal) => ({
   ...((await importOriginal()) as object),
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock("@/components/map/mapbox/controls/Controls", () => ({
+vi.mock(
+  "@/components/map/mapbox/controls/Controls",
+  async (importOriginal) => ({
+    ...((await importOriginal()) as object),
+    default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  })
+);
+vi.mock("@/components/map/mapbox/layers/Layers", async (importOriginal) => ({
+  ...((await importOriginal()) as object),
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock("@/components/map/mapbox/layers/Layers", () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-vi.mock("@/components/map/mapbox/controls/menu/MenuControlGroup", () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-vi.mock("@/components/map/mapbox/controls/menu/MenuControl", () => ({
-  default: ({ menu }: { menu: React.ReactNode }) => <>{menu}</>,
-}));
+vi.mock(
+  "@/components/map/mapbox/controls/menu/MenuControlGroup",
+  async (importOriginal) => ({
+    ...((await importOriginal()) as object),
+    default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  })
+);
+vi.mock(
+  "@/components/map/mapbox/controls/menu/MenuControl",
+  async (importOriginal) => ({
+    ...((await importOriginal()) as object),
+    default: ({ menu }: { menu: React.ReactNode }) => <>{menu}</>,
+  })
+);
 // Stands in for the real switcher: the buttons fire onChange like a pick would.
 vi.mock("@/components/map/mapbox/controls/menu/BaseMapSwitcher", () => ({
   default: ({ onChange }: { onChange?: (id: string) => void }) => (
