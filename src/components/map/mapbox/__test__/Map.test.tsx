@@ -6,6 +6,12 @@ const mocks = vi.hoisted(() => ({
   minZoomCalls: [] as number[],
   resizeCallbacks: [] as ResizeObserverCallback[],
   createdStyles: [] as unknown[],
+  createdMaps: [] as {
+    dragRotate: { disable: ReturnType<typeof vi.fn> };
+    touchZoomRotate: { disableRotation: ReturnType<typeof vi.fn> };
+    touchPitch: { disable: ReturnType<typeof vi.fn> };
+    keyboard: { disableRotation: ReturnType<typeof vi.fn> };
+  }[],
 }));
 
 vi.mock("@/components/map/mapbox/mapboxgl", () => {
@@ -15,12 +21,16 @@ vi.mock("@/components/map/mapbox/mapboxgl", () => {
     constructor(options: { container: string; style: unknown }) {
       this.container = document.getElementById(options.container)!;
       mocks.createdStyles.push(options.style);
+      mocks.createdMaps.push(this);
     }
 
     getContainer = () => this.container;
     setMinZoom = (zoom: number) => void mocks.minZoomCalls.push(zoom);
     setProjection = vi.fn();
     dragRotate = { disable: vi.fn() };
+    touchZoomRotate = { disableRotation: vi.fn() };
+    touchPitch = { disable: vi.fn() };
+    keyboard = { disableRotation: vi.fn() };
     on = vi.fn();
     off = vi.fn();
     once = vi.fn();
@@ -181,5 +191,30 @@ describe("ReactMap base map", () => {
     );
 
     expect(mocks.createdStyles).toEqual([styles[1].style]);
+  });
+});
+
+describe("ReactMap rotation", () => {
+  beforeEach(() => {
+    mocks.createdMaps.length = 0;
+    vi.stubGlobal("ResizeObserver", TestResizeObserver);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  it("disables drag, touch and keyboard rotation and pitch", async () => {
+    mountContainer(800);
+    const { default: ReactMap } = await import("../Map");
+
+    render(<ReactMap panelId={PANEL_ID} />);
+
+    const [map] = mocks.createdMaps;
+    expect(map.dragRotate.disable).toHaveBeenCalledTimes(1);
+    expect(map.touchZoomRotate.disableRotation).toHaveBeenCalledTimes(1);
+    expect(map.touchPitch.disable).toHaveBeenCalledTimes(1);
+    expect(map.keyboard.disableRotation).toHaveBeenCalledTimes(1);
   });
 });
