@@ -58,11 +58,13 @@ export const TOTAL_KEY = "t";
 export const DAYS_KEY = "d";
 
 /**
- * Top density total used by the paint color bands and by the feature-state early-stop.
- * Totals at or above this value all paint the same; full accuracy is only needed
- * for the click popup (which does not use this cap).
+ * Density totals are clamped here (feature-state early-stop). It equals the
+ * lowest total of the top color band in {@link DENSITY_COLOR_BANDS}, which is
+ * the highest threshold the paint needs, so every band still colors correctly.
+ * Keep the two in sync (a test checks it). Full accuracy is only needed for the
+ * click popup, which does not use this cap.
  */
-export const DENSITY_TOTAL_CAP = 100000;
+export const DENSITY_TOTAL_CAP = 50001;
 
 /** Base map tone the density colors are tuned for. */
 export type BaseMapTone = "light" | "dark";
@@ -70,7 +72,7 @@ export type BaseMapTone = "light" | "dark";
 /**
  * Density fill colors per base map tone. `min` is the lowest total (inclusive)
  * painted with that color, so the bands are 1–200, 201–1,000, 1,001–10,000,
- * 10,001–50,000 and 50,001+ (capped by {@link DENSITY_TOTAL_CAP}).
+ * 10,001–50,000 and 50,001+ (the top band is open-ended).
  */
 export const DENSITY_COLOR_BANDS: Record<
   BaseMapTone,

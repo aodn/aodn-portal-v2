@@ -796,6 +796,13 @@ describe("PMTilesLayer - sparse sum and feature-state", () => {
     expect(opacityJson).not.toContain("interpolate");
   });
 
+  it("caps density totals at the lowest total of the top color band", () => {
+    for (const tone of ["light", "dark"] as const) {
+      const bands = DENSITY_COLOR_BANDS[tone];
+      expect(bands[bands.length - 1].min).toBe(DENSITY_TOTAL_CAP);
+    }
+  });
+
   it("uses the configured density colors for each base map tone", () => {
     for (const tone of ["light", "dark"] as const) {
       const colorJson = JSON.stringify(

@@ -3,7 +3,6 @@ import { Box, Divider, Typography, useTheme } from "@mui/material";
 import {
   BaseMapTone,
   DENSITY_COLOR_BANDS,
-  DENSITY_TOTAL_CAP,
 } from "@/components/map/mapbox/layers/pmtiles/Common";
 
 interface PMTilesLegendProps {
@@ -13,13 +12,14 @@ interface PMTilesLegendProps {
 
 const formatCount = (value: number): string => value.toLocaleString("en-US");
 
-/** "1 - 200", "201 - 1,000", ... last band ends at the density cap. */
+/** "1 - 200", "201 - 1,000", ... the last band is open-ended ("50,001+"). */
 export const legendBandLabels = (tone: BaseMapTone): string[] => {
   const bands = DENSITY_COLOR_BANDS[tone];
   return bands.map(({ min }, i) => {
     const next = bands[i + 1];
-    const max = next ? next.min - 1 : DENSITY_TOTAL_CAP;
-    return `${formatCount(min)} - ${formatCount(max)}`;
+    return next
+      ? `${formatCount(min)} - ${formatCount(next.min - 1)}`
+      : `${formatCount(min)}+`;
   });
 };
 

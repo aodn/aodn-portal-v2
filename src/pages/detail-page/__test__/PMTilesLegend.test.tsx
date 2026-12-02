@@ -14,7 +14,7 @@ describe("PMTilesLegend", () => {
       "201 - 1,000",
       "1,001 - 10,000",
       "10,001 - 50,000",
-      "50,001 - 100,000",
+      "50,001+",
     ]);
   });
 
@@ -27,7 +27,7 @@ describe("PMTilesLegend", () => {
         </ThemeProvider>
       );
       expect(screen.getByText("Data Records")).toBeInTheDocument();
-      expect(screen.getByText("50,001 - 100,000")).toBeInTheDocument();
+      expect(screen.getByText("50,001+")).toBeInTheDocument();
       const fills = Array.from(container.querySelectorAll("polygon")).map((p) =>
         p.getAttribute("fill")
       );
