@@ -12,7 +12,11 @@ import { useDetailPageContext } from "../context/detail-page-context";
 import Controls from "../../../components/map/mapbox/controls/Controls";
 import NavigationControl from "../../../components/map/mapbox/controls/NavigationControl";
 import ScaleControl from "../../../components/map/mapbox/controls/ScaleControl";
-import MapBox, { BaseMapPreference } from "../../../components/map/mapbox/Map";
+import MapBox, {
+  BaseMapPreference,
+  getInitialStyle,
+  isDarkBaseMap,
+} from "../../../components/map/mapbox/Map";
 import Layers from "../../../components/map/mapbox/layers/Layers";
 import SpatialSelectionTool, {
   SelectionFeature,
@@ -73,9 +77,11 @@ import {
   OGCCollection,
 } from "@/app/store/OGCCollectionDefinitions";
 import PMTilesHexLayer from "@/components/map/mapbox/layers/pmtiles/PMTilesLayer";
+import PMTilesLegend from "./PMTilesLegend";
 import {
   metadataRangeToDayjs,
   type PMTilesMetadata,
+  type BaseMapTone,
 } from "@/components/map/mapbox/layers/pmtiles/Common";
 import GriddedRasterLayer from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/GriddedRasterLayer";
 import useGriddedRasterLayer from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/useGriddedRasterLayer";
@@ -225,6 +231,11 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
     undefined
   );
   const isSupportPMTiles = pmtilesSupport ?? false;
+  // Selected base map; dark imagery maps get the dark PMTiles colours
+  const [baseMapId, setBaseMapId] = useState<string>(
+    () => getInitialStyle(DETAIL_BASE_MAP).id
+  );
+  const pmtilesTone: BaseMapTone = isDarkBaseMap(baseMapId) ? "dark" : "light";
   const isPMTilesLoading = pmtilesSupport === undefined;
 
   const [mapLayerConfig, setMapLayerConfig] = useState<
@@ -714,6 +725,9 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
   const showWmsLegend =
     mapLayerConfig.filter((m) => m?.selected)?.[0]?.id === LayerName.GeoServer;
 
+  const showPmtilesLegend =
+    isSupportPMTiles && selectedMapLayerId === LayerName.PMTiles;
+
   const showGriddedRasterLegend =
     mapLayerConfig.filter((m) => m?.selected)?.[0]?.id ===
       LayerName.GriddedRaster && !!griddedLegend.legendUrl;
@@ -724,7 +738,10 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
         sx={{
           width: "100%",
           mt: padding.large,
-          mb: showWmsLegend || showGriddedRasterLegend ? 0 : padding.large,
+          mb:
+            showWmsLegend || showGriddedRasterLegend || showPmtilesLegend
+              ? 0
+              : padding.large,
           borderRadius: borderRadius.small,
           boxShadow: theme.shadows[1],
           // Visible so the date-slider value label can extend past the rail.
@@ -777,7 +794,12 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
               <DisplayCoordinate />
               <MenuControlGroup>
                 <MenuControl
-                  menu={<BaseMapSwitcher baseMap={DETAIL_BASE_MAP} />}
+                  menu={
+                    <BaseMapSwitcher
+                      baseMap={DETAIL_BASE_MAP}
+                      onChange={setBaseMapId}
+                    />
+                  }
                 />
                 <MenuControl
                   menu={
@@ -855,6 +877,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
                 onLayerChange={setSelectedCoKey}
                 onMetadataPeriodChange={handlePmtilesMetadataPeriodChange}
                 onSupportChange={setPmtilesSupport}
+                baseMapTone={pmtilesTone}
               />
               <GeojsonLayer
                 collection={collection}
@@ -897,6 +920,19 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
       {showWmsLegend && (
         <Box sx={{ mb: 1, backgroundColor: "white" }}>
           <WmsLegend uuid={collection.id} layerName={selectedWmsLayer} />
+        </Box>
+      )}
+      {showPmtilesLegend && (
+        <Box
+          sx={{
+            mb: 1,
+            backgroundColor: "white",
+            borderBottomLeftRadius: borderRadius.small,
+            borderBottomRightRadius: borderRadius.small,
+            overflow: "hidden",
+          }}
+        >
+          <PMTilesLegend tone={pmtilesTone} />
         </Box>
       )}
       {showGriddedRasterLegend && (

@@ -71,11 +71,13 @@ const styles = [
     id: "3",
     name: "Satellite Map",
     style: "mapbox://styles/mapbox/satellite-v9",
+    dark: true,
   },
   {
     id: "4",
     name: "World Imagery",
     style: ERSIWorldImagery as StyleSpecification,
+    dark: true,
     attribution:
       "Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
   },
@@ -91,6 +93,9 @@ const getInitialStyle = (baseMap?: BaseMapPreference) => {
     styles[MapDefaultConfig.DEFAULT_STYLE]
   );
 };
+
+const isDarkBaseMap = (styleId: string): boolean =>
+  styles.find((s) => s.id === styleId)?.dark === true;
 
 const { WEST_LON, EAST_LON, NORTH_LAT, SOUTH_LAT } =
   MapDefaultConfig.BBOX_ENDPOINTS;
@@ -451,4 +456,4 @@ const ReactMap = memo(
 ReactMap.displayName = "ReactMap";
 export default ReactMap;
 
-export { styles, getInitialStyle };
+export { styles, getInitialStyle, isDarkBaseMap };

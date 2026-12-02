@@ -58,11 +58,41 @@ export const TOTAL_KEY = "t";
 export const DAYS_KEY = "d";
 
 /**
- * Top density total used by paint interpolate and by the feature-state early-stop.
- * Totals at or above this value all paint the same; full accuracy is only needed
- * for the click popup (which does not use this cap).
+ * Density totals are clamped here (feature-state early-stop). It equals the
+ * lowest total of the top color band in {@link DENSITY_COLOR_BANDS}, which is
+ * the highest threshold the paint needs, so every band still colors correctly.
+ * Keep the two in sync (a test checks it). Full accuracy is only needed for the
+ * click popup, which does not use this cap.
  */
-export const DENSITY_TOTAL_CAP = 10000;
+export const DENSITY_TOTAL_CAP = 50001;
+
+/** Base map tone the density colors are tuned for. */
+export type BaseMapTone = "light" | "dark";
+
+/**
+ * Density fill colors per base map tone. `min` is the lowest total (inclusive)
+ * painted with that color, so the bands are 1–200, 201–1,000, 1,001–10,000,
+ * 10,001–50,000 and 50,001+ (the top band is open-ended).
+ */
+export const DENSITY_COLOR_BANDS: Record<
+  BaseMapTone,
+  ReadonlyArray<{ min: number; color: string }>
+> = {
+  dark: [
+    { min: 1, color: "rgba(197, 99, 255, 0.85)" },
+    { min: 201, color: "rgba(255, 123, 178, 0.85)" },
+    { min: 1001, color: "rgba(255, 168, 146, 0.85)" },
+    { min: 10001, color: "rgba(255, 210, 122, 0.85)" },
+    { min: 50001, color: "rgba(251, 251, 88, 0.85)" },
+  ],
+  light: [
+    { min: 1, color: "rgba(228, 165, 25, 0.85)" },
+    { min: 201, color: "rgba(224, 110, 17, 0.85)" },
+    { min: 1001, color: "rgba(214, 24, 53, 0.85)" },
+    { min: 10001, color: "rgba(153, 15, 72, 0.85)" },
+    { min: 50001, color: "rgba(87, 6, 95, 0.85)" },
+  ],
+};
 
 /**
  * Fallback UI window start when the user has not set a date filter **and**
@@ -228,12 +258,6 @@ export const coercePeriodDigits = (value: unknown): string | undefined => {
   }
   return undefined;
 };
-
-/** Absolute count at a density ratio (rounded; keeps 0 exact). */
-export const densityStopValue = (
-  ratio: number,
-  cap: number = DENSITY_TOTAL_CAP
-): number => (ratio === 0 ? 0 : Math.max(1, Math.round(ratio * cap)));
 
 const isLeapYear = (year: number): boolean =>
   (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
