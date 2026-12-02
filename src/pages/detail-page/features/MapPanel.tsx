@@ -14,7 +14,9 @@ import NavigationControl from "../../../components/map/mapbox/controls/Navigatio
 import ScaleControl from "../../../components/map/mapbox/controls/ScaleControl";
 import MapBox, { BaseMapPreference } from "../../../components/map/mapbox/Map";
 import Layers from "../../../components/map/mapbox/layers/Layers";
-import DrawRect from "../../../components/map/mapbox/controls/menu/DrawRect";
+import SpatialSelectionTool, {
+  SelectionFeature,
+} from "@/components/map/mapbox/controls/menu/SpatialSelectionTool";
 import { LngLatBounds, MapEvent } from "mapbox-gl";
 import BaseMapSwitcher from "../../../components/map/mapbox/controls/menu/BaseMapSwitcher";
 import MenuControl from "../../../components/map/mapbox/controls/menu/MenuControl";
@@ -25,17 +27,18 @@ import {
   BBoxCondition,
   DateRangeCondition,
   DownloadConditionType,
+  PointCondition,
   PolygonCondition,
   SubsettingType,
 } from "../context/DownloadDefinitions";
 import { DownloadServiceType } from "@/app/store/datasetEnums";
-import { isValidPolygonFeature } from "@/utils/GeoJsonUtils";
+import { isValidSelectionFeature } from "@/utils/GeoJsonUtils";
 import {
   hasResettableDownloadConditions,
   resetDownloadConditions,
 } from "@/utils/DownloadConditionUtils";
 import { dateDefault } from "@/components/common/constants";
-import { Feature, MultiPolygon, Polygon } from "geojson";
+import { Feature, Point, Polygon } from "geojson";
 import DisplayCoordinate from "../../../components/map/mapbox/controls/DisplayCoordinate";
 import GeoServerLayer, {
   Dimension,
@@ -399,7 +402,11 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
       (condition) => condition.type === DownloadConditionType.POLYGON
     ) as PolygonCondition[];
 
-    const features: Feature<Polygon>[] = [];
+    const existingPointConditions = downloadConditions.filter(
+      (condition) => condition.type === DownloadConditionType.POINT
+    ) as PointCondition[];
+
+    const features: Feature<Polygon | Point>[] = [];
 
     existingBboxConditions.forEach((condition) => {
       const [west, south, east, north] = condition.bbox;
@@ -436,6 +443,18 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
         id: condition.id,
         properties: {
           selectionType: "polygon",
+          selectionOrder: condition.selectionOrder,
+        },
+      });
+    });
+
+    existingPointConditions.forEach((condition) => {
+      features.push({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: condition.point },
+        id: condition.id,
+        properties: {
+          selectionType: "point",
           selectionOrder: condition.selectionOrder,
         },
       });
@@ -623,20 +642,23 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
   );
 
   const handleFeaturesChange = useCallback(
-    (
-      newFeatures: Feature<Polygon | MultiPolygon>[],
-      removeFeature: (id: string) => void
-    ) => {
+    (newFeatures: SelectionFeature[], removeFeature: (id: string) => void) => {
       const bboxConditions: BBoxCondition[] = [];
       const polygonConditions: PolygonCondition[] = [];
-      const validFeatures = newFeatures.filter(isValidPolygonFeature);
+      const pointConditions: PointCondition[] = [];
+      const validFeatures = newFeatures.filter(isValidSelectionFeature);
 
       validFeatures.forEach((feature, index) => {
         const id = String(feature.id);
         const selectionType = feature.properties?.selectionType || "bbox";
         const removeCallback = () => removeFeature(id);
 
-        if (selectionType === "polygon") {
+        if (feature.geometry.type === "Point") {
+          const [lon, lat] = feature.geometry.coordinates;
+          pointConditions.push(
+            new PointCondition(id, [lon, lat], removeCallback, index)
+          );
+        } else if (selectionType === "polygon") {
           const coords = feature.geometry.coordinates[0];
           if (coords && coords.length >= 4) {
             const vertices =
@@ -673,6 +695,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
         DownloadConditionType.POLYGON,
         polygonConditions
       );
+      getAndSetDownloadConditions(DownloadConditionType.POINT, pointConditions);
     },
     [getAndSetDownloadConditions]
   );
@@ -791,9 +814,10 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
                 <MenuControl
                   visible={isSubsettingSupported(SubsettingType.DrawRect)}
                   menu={
-                    <DrawRect
+                    <SpatialSelectionTool
                       onChangeFeatures={handleFeaturesChange}
                       features={drawFeatures}
+                      showPointTool
                     />
                   }
                 />

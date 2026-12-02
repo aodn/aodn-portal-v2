@@ -1,6 +1,7 @@
 import {
   BBoxCondition,
   PolygonCondition,
+  PointCondition,
   DateRangeCondition,
   DownloadConditionType,
   FormatCondition,
@@ -11,9 +12,27 @@ import {
 import { MultiPolygon } from "geojson";
 import { combineToMultiPolygon } from "./GeoJsonUtils";
 
+// Backends have no point input yet, so a point is sent as a tiny square.
+// This is half its width in degrees (about 1 m). It must be more than 0:
+// data-access-service rejects shapes with no area.
+export const POINT_BBOX_HALF_SIZE = 0.00001;
+
+const pointToBbox = ([lon, lat]: [number, number]): [
+  number,
+  number,
+  number,
+  number,
+] => [
+  lon - POINT_BBOX_HALF_SIZE,
+  lat - POINT_BBOX_HALF_SIZE,
+  lon + POINT_BBOX_HALF_SIZE,
+  lat + POINT_BBOX_HALF_SIZE,
+];
+
 export const RESETTABLE_DOWNLOAD_CONDITION_TYPES: DownloadConditionType[] = [
   DownloadConditionType.BBOX,
   DownloadConditionType.POLYGON,
+  DownloadConditionType.POINT,
   DownloadConditionType.DATE_RANGE,
 ];
 
@@ -58,9 +77,16 @@ export const getMultiPolygonFrom = (
   const polygonConditions = conditions.filter(
     (condition) => condition.type === DownloadConditionType.POLYGON
   );
+  const pointConditions = conditions.filter(
+    (condition) => condition.type === DownloadConditionType.POINT
+  );
 
   // if no spatial condition found, return the whole world
-  if (bboxConditions.length === 0 && polygonConditions.length === 0) {
+  if (
+    bboxConditions.length === 0 &&
+    polygonConditions.length === 0 &&
+    pointConditions.length === 0
+  ) {
     return "non-specified";
   }
 
@@ -73,12 +99,15 @@ export const getMultiPolygonFrom = (
       return bbox;
     }
   );
+  const pointBboxes = pointConditions.map((condition) =>
+    pointToBbox((condition as PointCondition).point)
+  );
 
   const polygonCoords: [number, number][][] = polygonConditions.map(
     (condition) => (condition as PolygonCondition).coordinates
   );
 
-  return combineToMultiPolygon(bboxes, polygonCoords);
+  return combineToMultiPolygon([...bboxes, ...pointBboxes], polygonCoords);
 };
 
 export const getFormatFrom = (conditions: IDownloadCondition[]): string => {

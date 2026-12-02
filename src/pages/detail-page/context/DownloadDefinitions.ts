@@ -3,6 +3,7 @@ import { BBox, MultiPolygon } from "geojson";
 export enum DownloadConditionType {
   BBOX = "bbox",
   POLYGON = "polygon",
+  POINT = "point",
   DATE_RANGE = "date_range",
   FORMAT = "format",
   KEY = "key",
@@ -145,6 +146,28 @@ export class PolygonCondition
   ) {
     this.id = id;
     this.coordinates = coordinates;
+    this.removeCallback = removeCallback;
+  }
+}
+
+// One location the user pinned on the map, as [lon, lat]
+export class PointCondition
+  implements IDownloadCondition, IDownloadConditionCallback
+{
+  type: DownloadConditionType = DownloadConditionType.POINT;
+  point: [number, number];
+  id: string;
+  support: ConditionSupportFn = drawRectSupported;
+  removeCallback?: () => void;
+
+  constructor(
+    id: string,
+    point: [number, number],
+    removeCallback?: () => void,
+    public selectionOrder?: number
+  ) {
+    this.id = id;
+    this.point = point;
     this.removeCallback = removeCallback;
   }
 }

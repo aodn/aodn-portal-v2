@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Polygon, Feature, MultiPolygon } from "geojson";
+import { Polygon, Feature, MultiPolygon, Point } from "geojson";
 import MapboxDraw from "@mapbox/mapbox-gl-draw";
 
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -18,6 +18,7 @@ import DrawPolygon from "./DrawPolygon";
 import DirectSelect from "./DirectSelect";
 import drawStyles from "./drawStyles";
 import SelectionMarker from "./SelectionMarker";
+import { addMissingPointPinImage } from "./pointPinImage";
 import { ControlProps } from "./Definition";
 import { BboxSelectionIcon } from "@/assets/icons/map/bbox_selection";
 import { switcherIconButtonSx } from "./MenuControl";
@@ -26,42 +27,51 @@ import { BboxTooltipIcon } from "@/assets/icons/map/tooltip_bbox";
 import MenuTooltip from "./MenuTooltip";
 import { PolygonSelectionTooltipIcon } from "@/assets/icons/map/tooltip_polygon_selection";
 import { PolygonSelectionIcon } from "@/assets/icons/map/polygon_selection";
+import { PointSelectionIcon } from "@/components/icon/PointSelectionIcon";
 import useDrawCursorHint from "../../../../../hooks/useDrawCursorHint";
 import { IControl } from "mapbox-gl";
-import { isValidPolygonFeature } from "@/utils/GeoJsonUtils";
+import { isValidSelectionFeature } from "@/utils/GeoJsonUtils";
 import { setMapDrawInteractionActive } from "@/utils/MapUtils";
 
-interface DrawControlProps extends ControlProps {
+export type SelectionFeature = Feature<Polygon | MultiPolygon | Point>;
+
+interface SpatialSelectionToolProps extends ControlProps {
   onChangeFeatures?: (
-    features: Feature<Polygon | MultiPolygon>[],
+    features: SelectionFeature[],
     removeFeature: (id: string) => void
   ) => void;
-  features?: Feature<Polygon | MultiPolygon>[];
+  features?: SelectionFeature[];
+  // Show the point tool. Only download subsetting needs it.
+  showPointTool?: boolean;
 }
 
 const MENU_ID = "draw-rect-menu-button";
 const POLYGON_MENU_ID = "draw-polygon-menu-button";
+const POINT_MENU_ID = "draw-point-menu-button";
 const DRAW_RECTANGLE_MODE = "draw_rectangle";
 const DRAW_POLYGON_MODE = "draw_polygon";
-type SelectionTool = "bbox" | "polygon";
+// MapboxDraw's built-in point mode
+const DRAW_POINT_MODE = "draw_point";
+const DRAWING_MODES = [DRAW_RECTANGLE_MODE, DRAW_POLYGON_MODE, DRAW_POINT_MODE];
+type SelectionTool = "bbox" | "polygon" | "point";
 
-const DrawRect: React.FC<DrawControlProps> = ({
+const SpatialSelectionTool: React.FC<SpatialSelectionToolProps> = ({
   map,
   onChangeFeatures,
   features = [],
+  showPointTool = false,
 }) => {
   const [isDrawingMode, setIsDrawingMode] = useState<boolean>(false);
   const [isDirectSelectMode, setIsDirectSelectMode] = useState(false);
   const [activeTool, setActiveTool] = useState<SelectionTool>("bbox");
   const [showTooltip, setShowTooltip] = useState(false);
   const [showPolygonTooltip, setShowPolygonTooltip] = useState(false);
+  const [showPointTooltip, setShowPointTooltip] = useState(false);
   const [hasFeatures, setHasFeatures] = useState<boolean>(false);
   const [hasSelectedFeatures, setHasSelectedFeatures] = useState(false);
   const rectangleInteractionRef = useRef(false);
   const activeToolRef = useRef<SelectionTool>("bbox");
-  const [selections, setSelections] = useState<
-    Feature<Polygon | MultiPolygon>[]
-  >([]);
+  const [selections, setSelections] = useState<SelectionFeature[]>([]);
 
   const mapDraw = useMemo<MapboxDraw>(
     () =>
@@ -105,6 +115,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
     setActiveTool("bbox");
     activeToolRef.current = "bbox";
     setShowPolygonTooltip(false);
+    setShowPointTooltip(false);
   }, [disableDrawingMode, map, mapDraw]);
 
   const handleCloseTooltip = useCallback(() => {
@@ -124,10 +135,31 @@ const DrawRect: React.FC<DrawControlProps> = ({
     setActiveTool("polygon");
     activeToolRef.current = "polygon";
     setShowTooltip(false);
+    setShowPointTooltip(false);
   }, [disableDrawingMode, map, mapDraw]);
 
   const handleClosePolygonTooltip = useCallback(() => {
     setShowPolygonTooltip(false);
+  }, []);
+
+  const handlePointClick = useCallback(() => {
+    if (mapDraw.getMode() === DRAW_POINT_MODE) {
+      disableDrawingMode();
+      setShowPointTooltip(false);
+    } else {
+      setMapDrawInteractionActive(map, true);
+      rectangleInteractionRef.current = false;
+      mapDraw.changeMode(DRAW_POINT_MODE);
+      setShowPointTooltip(true);
+    }
+    setActiveTool("point");
+    activeToolRef.current = "point";
+    setShowTooltip(false);
+    setShowPolygonTooltip(false);
+  }, [disableDrawingMode, map, mapDraw]);
+
+  const handleClosePointTooltip = useCallback(() => {
+    setShowPointTooltip(false);
   }, []);
 
   // Pass map features to the caller via onChangeFeatures
@@ -135,12 +167,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
     (mapDraw: MapboxDraw) => {
       const features = mapDraw
         .getAll()
-        .features.filter(
-          (feature) =>
-            (feature.geometry.type === "Polygon" ||
-              feature.geometry.type === "MultiPolygon") &&
-            isValidPolygonFeature(feature)
-        ) as Feature<Polygon | MultiPolygon>[];
+        .features.filter(isValidSelectionFeature) as SelectionFeature[];
 
       setSelections(features);
       setHasFeatures(features.length > 0);
@@ -175,6 +202,8 @@ const DrawRect: React.FC<DrawControlProps> = ({
   const [anchorRef, setAnchorRef] = useState<HTMLButtonElement | null>(null);
   const [polygonAnchorRef, setPolygonAnchorRef] =
     useState<HTMLButtonElement | null>(null);
+  const [pointAnchorRef, setPointAnchorRef] =
+    useState<HTMLButtonElement | null>(null);
   const popperRef = useRef<HTMLDivElement>(null);
 
   const { syncHasSelected } = useDrawCursorHint({
@@ -193,6 +222,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
       if (!popperRef.current.contains(event.target as Node)) {
         setShowTooltip(false);
         setShowPolygonTooltip(false);
+        setShowPointTooltip(false);
       }
     },
     [anchorRef]
@@ -280,9 +310,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
     const modePollingInterval = setInterval(() => {
       try {
         const currentMode = mapDraw.getMode();
-        const drawing =
-          currentMode === DRAW_RECTANGLE_MODE ||
-          currentMode === DRAW_POLYGON_MODE;
+        const drawing = DRAWING_MODES.includes(currentMode);
         const directSelect = currentMode === "direct_select";
         const selected = mapDraw.getSelectedIds().length > 0;
 
@@ -300,7 +328,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
         // Check if there are any features to enable/disable trash button
         const validFeatureCount = mapDraw
           .getAll()
-          .features.filter(isValidPolygonFeature).length;
+          .features.filter(isValidSelectionFeature).length;
         const hasFeat = validFeatureCount > 0;
         setHasFeatures((prev) => (prev !== hasFeat ? hasFeat : prev));
       } catch {
@@ -319,7 +347,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
       const onUpdateOrDelete = () => {
         const validFeatures = mapDraw
           .getAll()
-          .features.filter(isValidPolygonFeature);
+          .features.filter(isValidSelectionFeature);
         setHasFeatures(validFeatures.length > 0);
         syncMapFeaturesToContext(mapDraw);
       };
@@ -327,7 +355,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
       // Tag newly created features with the active selection type before syncing
       const onCreate = (e: { features: Feature[] }) => {
         e.features?.forEach((feature) => {
-          if (isValidPolygonFeature(feature)) {
+          if (isValidSelectionFeature(feature)) {
             mapDraw.setFeatureProperty(
               String(feature.id),
               "selectionType",
@@ -341,8 +369,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
       const publishDrawInteractionFromControl = () => {
         try {
           const mode = mapDraw.getMode();
-          const isDrawing =
-            mode === DRAW_RECTANGLE_MODE || mode === DRAW_POLYGON_MODE;
+          const isDrawing = DRAWING_MODES.includes(mode);
           const selected = mapDraw.getSelectedIds().length > 0;
           setMapDrawInteractionActive(
             map,
@@ -354,11 +381,10 @@ const DrawRect: React.FC<DrawControlProps> = ({
       };
 
       const onModeChanged = (e: { mode: string }) => {
-        const isDrawing =
-          e.mode === DRAW_RECTANGLE_MODE || e.mode === DRAW_POLYGON_MODE;
         // Rectangle mode owns its interaction snapshot and restoration.
+        // The point tool keeps panning on: a drag pans, a click places a point.
         if (e.mode !== DRAW_RECTANGLE_MODE) {
-          if (isDrawing) {
+          if (e.mode === DRAW_POLYGON_MODE) {
             map.dragPan.disable(); // Optional: prevent accidental pan
           } else if (!rectangleInteractionRef.current) {
             map.dragPan.enable();
@@ -374,6 +400,11 @@ const DrawRect: React.FC<DrawControlProps> = ({
         publishDrawInteractionFromControl();
       };
 
+      // Placed points use the pin image. Add it when the map needs it.
+      const onImageMissing = (e: { id: string }) =>
+        addMissingPointPinImage(map, e.id);
+
+      map.on("styleimagemissing", onImageMissing);
       map.addControl(mapDraw as unknown as IControl);
       map.on("draw.create", onCreate);
       map.on("draw.delete", onUpdateOrDelete);
@@ -388,6 +419,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
           map.off("draw.update", onUpdateOrDelete);
           map.off("draw.modechange", onModeChanged);
           map.off("draw.selectionchange", onSelectionChanged);
+          map.off("styleimagemissing", onImageMissing);
           map.removeControl(mapDraw as unknown as IControl);
           setMapDrawInteractionActive(map, false);
         } catch (ignored) {
@@ -404,7 +436,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
   const drawnGeometryHash = useMemo(
     () =>
       features
-        .filter(isValidPolygonFeature)
+        .filter(isValidSelectionFeature)
         .map(
           (f) =>
             `${f.geometry.type}|${JSON.stringify(
@@ -420,7 +452,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
     if (!map || !mapDraw) return;
 
     mapDraw.deleteAll();
-    features.filter(isValidPolygonFeature).forEach((f) => mapDraw.add(f));
+    features.filter(isValidSelectionFeature).forEach((f) => mapDraw.add(f));
 
     // Recreate conditions with new onRemove callback referencing new feature id
     startTransition(() => syncMapFeaturesToContext(mapDraw));
@@ -433,6 +465,7 @@ const DrawRect: React.FC<DrawControlProps> = ({
         selections
           .filter(
             (feature) =>
+              feature.geometry.type !== "Point" &&
               (feature.properties?.selectionType ?? "bbox") === "bbox"
           )
           .map((feature, index) => (
@@ -443,6 +476,20 @@ const DrawRect: React.FC<DrawControlProps> = ({
               feature={feature}
               number={index + 1}
               onRemove={removeSelection}
+            />
+          ))}
+      {map &&
+        selections
+          .filter((feature) => feature.geometry.type === "Point")
+          .map((feature, index) => (
+            <SelectionMarker
+              draw={mapDraw}
+              key={feature.id}
+              map={map}
+              feature={feature}
+              number={index + 1}
+              onRemove={removeSelection}
+              label="Point"
             />
           ))}
       <MenuHintTooltip
@@ -502,9 +549,39 @@ const DrawRect: React.FC<DrawControlProps> = ({
         onClose={handleClosePolygonTooltip}
         hideIconOnSmallScreen
       />
+
+      {showPointTool && (
+        <>
+          <MenuHintTooltip
+            hint="Subset Point Selection"
+            disable={isDrawingMode && activeTool === "point"}
+          >
+            <IconButton
+              aria-label="point-selection-menu"
+              id={POINT_MENU_ID}
+              data-testid={POINT_MENU_ID}
+              ref={setPointAnchorRef}
+              onClick={handlePointClick}
+              sx={switcherIconButtonSx(isDrawingMode && activeTool === "point")}
+            >
+              <PointSelectionIcon />
+            </IconButton>
+          </MenuHintTooltip>
+
+          <MenuTooltip
+            open={showPointTooltip}
+            anchorEl={pointAnchorRef}
+            title="Point Selection"
+            description="Use point tool to place a point as selection."
+            icon={<PointSelectionIcon />}
+            onClose={handleClosePointTooltip}
+            hideIconOnSmallScreen
+          />
+        </>
+      )}
     </Box>
   );
 };
 
-export { DRAW_RECTANGLE_MODE, DRAW_POLYGON_MODE };
-export default DrawRect;
+export { DRAW_RECTANGLE_MODE, DRAW_POLYGON_MODE, DRAW_POINT_MODE };
+export default SpatialSelectionTool;

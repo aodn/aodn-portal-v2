@@ -4,7 +4,7 @@ import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { BrowserRouter } from "react-router-dom";
 import { Provider } from "react-redux";
 import DownloadDialog from "../features/download/download-dialog/DownloadDialog";
-import { BBoxCondition } from "../context/DownloadDefinitions";
+import { BBoxCondition, PointCondition } from "../context/DownloadDefinitions";
 import { useDownloadDialog } from "@/hooks/useDownloadDialog";
 
 // Mock the custom hook
@@ -305,6 +305,26 @@ describe("DownloadDialog", () => {
 
     expect(screen.getByTestId("data-selection")).toBeInTheDocument();
     expect(screen.getByText("Data Selection")).toBeInTheDocument();
+
+    // Reset state
+    mockUseDownloadDialog.hasDownloadConditions = false;
+    mockUseDownloadDialog.subsettingSelectionCount = 0;
+  });
+
+  it("should display data selection when only a point is selected", () => {
+    mockUseDownloadDialog.hasDownloadConditions = true;
+    mockUseDownloadDialog.subsettingSelectionCount = 1;
+
+    render(
+      <TestWrapper>
+        <DownloadDialog
+          {...mockProps}
+          downloadConditions={[new PointCondition("point-1", [150, -30])]}
+        />
+      </TestWrapper>
+    );
+
+    expect(screen.getByTestId("data-selection")).toBeInTheDocument();
 
     // Reset state
     mockUseDownloadDialog.hasDownloadConditions = false;

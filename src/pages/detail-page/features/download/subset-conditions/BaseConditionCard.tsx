@@ -17,6 +17,7 @@ import { portalTheme } from "../../../../../styles";
 import { BboxSelectionIcon } from "../../../../../assets/icons/download/bbox_selection";
 import { PolygonSelectionIcon } from "../../../../../assets/icons/map/polygon_selection";
 import { TimeRangeIcon } from "../../../../../assets/icons/download/time_range";
+import { PointSelectionIcon } from "@/components/icon/PointSelectionIcon";
 
 interface BaseConditionCardProps {
   type: DownloadConditionType;
@@ -32,6 +33,9 @@ const iconMap: Partial<Record<DownloadConditionType, React.ComponentType>> = {
   [DownloadConditionType.BBOX]: BboxSelectionIcon,
   [DownloadConditionType.POLYGON]: () => (
     <PolygonSelectionIcon color={portalTheme.palette.primary1} />
+  ),
+  [DownloadConditionType.POINT]: () => (
+    <PointSelectionIcon color={portalTheme.palette.primary1} />
   ),
   [DownloadConditionType.DATE_RANGE]: TimeRangeIcon,
 };
@@ -60,6 +64,8 @@ const getTitle = (type: DownloadConditionType) => {
       return "Bounding Box Selection";
     case DownloadConditionType.POLYGON:
       return "Polygon Selection";
+    case DownloadConditionType.POINT:
+      return "Point Selection";
     case DownloadConditionType.DATE_RANGE:
       return "Date Range";
     default:

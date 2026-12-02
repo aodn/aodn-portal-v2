@@ -4,10 +4,12 @@ import { Dayjs } from "@/utils/DayjsUtils";
 import { BBox } from "geojson";
 import BBoxConditionCard from "./BBoxConditionCard";
 import PolygonConditionCard from "./PolygonConditionCard";
+import PointConditionCard from "./PointConditionCard";
 import DateRangeConditionCard from "./DateRangeConditionCard";
 import {
   BBoxCondition,
   PolygonCondition,
+  PointCondition,
   DownloadConditionType,
   DateRangeCondition,
   IDownloadCondition,
@@ -55,6 +57,12 @@ const SubsetConditions: FC<SubsetConditionsProps> = ({
     return downloadConditions.filter(
       (condition) => condition.type === DownloadConditionType.POLYGON
     ) as PolygonCondition[];
+  }, [downloadConditions]);
+
+  const pointConditions: PointCondition[] = useMemo(() => {
+    return downloadConditions.filter(
+      (condition) => condition.type === DownloadConditionType.POINT
+    ) as PointCondition[];
   }, [downloadConditions]);
 
   // Real stored polygons, or a single draft card when empty and editable.
@@ -182,6 +190,12 @@ const SubsetConditions: FC<SubsetConditionsProps> = ({
     (bboxConditions.length === 0 ||
       bboxConditions.some((c) => c.support(supportCtx)));
 
+  // Points are only placed on the map, so there is no empty card
+  const showPoint =
+    spatialSupported &&
+    pointConditions.length > 0 &&
+    pointConditions.some((c) => c.support(supportCtx));
+
   return (
     <Stack spacing={1} sx={sx}>
       {showBBox && (
@@ -216,6 +230,13 @@ const SubsetConditions: FC<SubsetConditionsProps> = ({
           />
         );
       })}
+      {showPoint && (
+        <PointConditionCard
+          pointConditions={pointConditions}
+          onRemove={handleRemove}
+          disable={disable}
+        />
+      )}
       {dateRangeCards.map(({ condition, isDraft }) => {
         if (!condition.support(supportCtx)) return null;
 
