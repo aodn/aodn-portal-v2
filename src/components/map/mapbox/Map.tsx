@@ -71,11 +71,13 @@ const styles = [
     id: "3",
     name: "Satellite Map",
     style: "mapbox://styles/mapbox/satellite-v9",
+    dark: true,
   },
   {
     id: "4",
     name: "World Imagery",
     style: ERSIWorldImagery as StyleSpecification,
+    dark: true,
     attribution:
       "Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
   },

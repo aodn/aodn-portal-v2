@@ -23,6 +23,8 @@ import { FeatureCollection, Geometry } from "geojson";
 
 import {
   DENSITY_TOTAL_CAP,
+  DENSITY_COLOR_BANDS,
+  BaseMapTone,
   HexFillPaint,
   PMTilesMetadataRange,
   PmtilesHexLayerDef,
@@ -107,59 +109,6 @@ type PmtilesHexHoverCtx = {
   visible: boolean;
 };
 
-/** Base map tone the density colors are tuned for. */
-type BaseMapTone = "light" | "dark";
-
-/**
- * Density fill colors per base map tone. `min` is the lowest total (inclusive)
- * painted with that color, so the bands are 1–200, 201–1,000, 1,001–10,000,
- * 10,001–50,000 and 50,001+ (capped by {@link DENSITY_TOTAL_CAP}).
- */
-const DENSITY_COLOR_BANDS: Record<
-  BaseMapTone,
-  ReadonlyArray<{ min: number; color: string }>
-> = {
-  dark: [
-    { min: 1, color: "rgba(197, 99, 255, 0.85)" },
-    { min: 201, color: "rgba(255, 123, 178, 0.85)" },
-    { min: 1001, color: "rgba(255, 168, 146, 0.85)" },
-    { min: 10001, color: "rgba(255, 210, 122, 0.85)" },
-    { min: 50001, color: "rgba(251, 251, 88, 0.85)" },
-  ],
-  light: [
-    { min: 1, color: "rgba(228, 165, 25, 0.85)" },
-    { min: 201, color: "rgba(224, 110, 17, 0.85)" },
-    { min: 1001, color: "rgba(214, 24, 53, 0.85)" },
-    { min: 10001, color: "rgba(153, 15, 72, 0.85)" },
-    { min: 50001, color: "rgba(87, 6, 95, 0.85)" },
-  ],
-};
-
-/** Source ids/urls that identify the dark (imagery) base maps in Map.tsx. */
-const DARK_BASE_MAP_SOURCE_IDS = ["worldImagery"];
-const DARK_BASE_MAP_SOURCE_URLS = ["mapbox://mapbox.satellite"];
-
-/**
- * Satellite Map and World Imagery are dark; Street and Topographic are light.
- * Detected from the loaded style's sources so no base map state is needed here.
- */
-const getBaseMapTone = (map: Map): BaseMapTone => {
-  try {
-    const sources = map.getStyle()?.sources ?? {};
-    const isDark = Object.entries(sources).some(
-      ([id, source]) =>
-        DARK_BASE_MAP_SOURCE_IDS.includes(id) ||
-        ("url" in source &&
-          typeof source.url === "string" &&
-          DARK_BASE_MAP_SOURCE_URLS.includes(source.url))
-    );
-    return isDark ? "dark" : "light";
-  } catch {
-    // Style not ready
-    return "light";
-  }
-};
-
 /**
  * Zoom bands for hex density fills. Mapbox ranges are half-open:
  * layer is active when `minzoom ≤ zoom < maxzoom` (same as click/hover gating).
@@ -226,6 +175,8 @@ interface PMTilesHexLayerProps extends LayerBasicType, LayerSelectable<string> {
    * exists (HTTP OK). Used by the parent to show Data Density.
    */
   onSupportChange?: (supported: boolean) => void;
+  /** Density color tone for the current base map (dark imagery vs light). */
+  baseMapTone?: BaseMapTone;
 }
 
 /**
@@ -401,7 +352,8 @@ const applyHexLayerStyle = (
 const addPmtilesSourceAndLayers = (
   map: Map,
   sourceUrl: string,
-  visible: boolean
+  visible: boolean,
+  tone: BaseMapTone = "light"
 ): void => {
   if (!map.getSource(SOURCE_ID)) {
     map.addSource(SOURCE_ID, {
@@ -413,7 +365,7 @@ const addPmtilesSourceAndLayers = (
 
   // Density paint from the start (feature-state expressions). Unset totals
   // use the paint expression's unset branch until refreshDensity writes them.
-  const densityPaint = getFeatureStatePaintProperties(getBaseMapTone(map));
+  const densityPaint = getFeatureStatePaintProperties(tone);
   PMTILE_LAYERS.forEach((layer) => {
     if (!map.getLayer(layer.id)) {
       addDataLayer(map, {
@@ -1046,6 +998,7 @@ const PMTilesHexLayer: FC<PMTilesHexLayerProps> = ({
   visible = true,
   onMetadataPeriodChange,
   onSupportChange,
+  baseMapTone = "light",
 }) => {
   const { map } = useContext(MapContext);
   const popupRef = useRef<Popup | null>(null);
@@ -1215,6 +1168,21 @@ const PMTilesHexLayer: FC<PMTilesHexLayerProps> = ({
     onSupportChange,
   ]);
 
+  const toneRef = useRef(baseMapTone);
+  useEffect(() => {
+    toneRef.current = baseMapTone;
+    if (!map || !map.getSource(SOURCE_ID)) return;
+    try {
+      applyHexLayerStyle(
+        map,
+        null,
+        getFeatureStatePaintProperties(baseMapTone)
+      );
+    } catch {
+      // Style may not be ready; addPmtilesSourceAndLayers applies the tone
+    }
+  }, [map, baseMapTone]);
+
   // Source + layers lifecycle (dataset URL only).
   useEffect(() => {
     if (!map) return;
@@ -1224,7 +1192,12 @@ const PMTilesHexLayer: FC<PMTilesHexLayerProps> = ({
 
     const addSourceAndLayers = () => {
       try {
-        addPmtilesSourceAndLayers(map, sourceUrl, hoverCtxRef.current.visible);
+        addPmtilesSourceAndLayers(
+          map,
+          sourceUrl,
+          hoverCtxRef.current.visible,
+          toneRef.current
+        );
       } catch {
         // Style may not be ready
       }
@@ -1304,7 +1277,7 @@ const PMTilesHexLayer: FC<PMTilesHexLayerProps> = ({
         applyHexLayerStyle(
           map,
           buildDensityLayerFilter(),
-          getFeatureStatePaintProperties(getBaseMapTone(map))
+          getFeatureStatePaintProperties(toneRef.current)
         );
 
         const range = buildCountFilterRange(filterStartDate, filterEndDate, {
@@ -1444,8 +1417,6 @@ export default PMTilesHexLayer;
 
 export {
   FEATURE_STATE_TOTAL,
-  DENSITY_COLOR_BANDS,
-  getBaseMapTone,
   PMTILE_LAYERS,
   pmtilesHitLayerId,
   ZERO_COUNT_FILL_OPACITY,

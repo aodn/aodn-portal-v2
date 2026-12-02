@@ -32,8 +32,6 @@ import {
   ZERO_COUNT_FILL_COLOR,
   ZERO_COUNT_FILL_OPACITY,
   ZERO_COUNT_OUTLINE_COLOR,
-  DENSITY_COLOR_BANDS,
-  getBaseMapTone,
 } from "../PMTilesLayer";
 import {
   COUNTS_PROPERTY,
@@ -60,6 +58,7 @@ import {
   parquetKeyCandidates,
   probePmtilesMetadata,
   DENSITY_TOTAL_CAP,
+  DENSITY_COLOR_BANDS,
 } from "../Common";
 
 /** Test helper: parsePeriodInt that throws if parse fails. */
@@ -810,31 +809,6 @@ describe("PMTilesLayer - sparse sum and feature-state", () => {
     }
     expect(DENSITY_COLOR_BANDS.dark[0].color).toBe("rgba(197, 99, 255, 0.85)");
     expect(DENSITY_COLOR_BANDS.light[4].color).toBe("rgba(87, 6, 95, 0.85)");
-  });
-
-  it("detects dark base maps from the style sources", () => {
-    const withSources = (sources: Record<string, unknown>) =>
-      ({ getStyle: () => ({ sources }) }) as unknown as Map;
-    expect(
-      getBaseMapTone(withSources({ worldImagery: { type: "raster" } }))
-    ).toBe("dark");
-    expect(
-      getBaseMapTone(
-        withSources({
-          mapbox: { type: "raster", url: "mapbox://mapbox.satellite" },
-        })
-      )
-    ).toBe("dark");
-    expect(
-      getBaseMapTone(
-        withSources({
-          composite: {
-            type: "vector",
-            url: "mapbox://mapbox.mapbox-streets-v8",
-          },
-        })
-      )
-    ).toBe("light");
   });
 
   it("builds has-count expression for zero-count transparent paint", () => {

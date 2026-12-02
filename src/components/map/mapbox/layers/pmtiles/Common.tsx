@@ -64,6 +64,34 @@ export const DAYS_KEY = "d";
  */
 export const DENSITY_TOTAL_CAP = 100000;
 
+/** Base map tone the density colors are tuned for. */
+export type BaseMapTone = "light" | "dark";
+
+/**
+ * Density fill colors per base map tone. `min` is the lowest total (inclusive)
+ * painted with that color, so the bands are 1–200, 201–1,000, 1,001–10,000,
+ * 10,001–50,000 and 50,001+ (capped by {@link DENSITY_TOTAL_CAP}).
+ */
+export const DENSITY_COLOR_BANDS: Record<
+  BaseMapTone,
+  ReadonlyArray<{ min: number; color: string }>
+> = {
+  dark: [
+    { min: 1, color: "rgba(197, 99, 255, 0.85)" },
+    { min: 201, color: "rgba(255, 123, 178, 0.85)" },
+    { min: 1001, color: "rgba(255, 168, 146, 0.85)" },
+    { min: 10001, color: "rgba(255, 210, 122, 0.85)" },
+    { min: 50001, color: "rgba(251, 251, 88, 0.85)" },
+  ],
+  light: [
+    { min: 1, color: "rgba(228, 165, 25, 0.85)" },
+    { min: 201, color: "rgba(224, 110, 17, 0.85)" },
+    { min: 1001, color: "rgba(214, 24, 53, 0.85)" },
+    { min: 10001, color: "rgba(153, 15, 72, 0.85)" },
+    { min: 50001, color: "rgba(87, 6, 95, 0.85)" },
+  ],
+};
+
 /**
  * Fallback UI window start when the user has not set a date filter **and**
  * `.metadata` bounds are not yet available.
