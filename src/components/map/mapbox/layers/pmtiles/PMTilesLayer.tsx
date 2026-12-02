@@ -262,8 +262,11 @@ const PLACEHOLDER_FILL_COLOR = "#475569";
 const PLACEHOLDER_FILL_OPACITY = 0.4;
 /** Fully opaque white border (no alpha) so edges stay clear on the basemap. */
 const PLACEHOLDER_OUTLINE_COLOR = "#FFFFFF";
-/** Fully opaque white border for hexes with a non-zero density total. */
-const DENSITY_OUTLINE_COLOR = "#FFFFFF";
+/** Fully opaque border for hexes with a non-zero density total, per tone. */
+const DENSITY_OUTLINE_COLORS: Record<BaseMapTone, string> = {
+  light: "#002b45",
+  dark: "#FFFFFF",
+};
 /** Fully transparent fill/outline when a hex has no records in the filter window. */
 const ZERO_COUNT_FILL_COLOR = "rgba(0, 0, 0, 0)";
 const ZERO_COUNT_OUTLINE_COLOR = "rgba(0, 0, 0, 0)";
@@ -294,6 +297,7 @@ const getFeatureStatePaintProperties = (
   const totalIsSet = buildFeatureStateTotalIsSetExpression();
   const hasCount = buildFeatureStateHasCountExpression();
   const sumExpr = buildFeatureStateTotalExpression();
+  const outlineColor = DENSITY_OUTLINE_COLORS[tone];
   const [first, ...rest] = DENSITY_COLOR_BANDS[tone];
   const bandStops = rest.flatMap(({ min, color }) => [min, color]);
   return {
@@ -313,7 +317,7 @@ const getFeatureStatePaintProperties = (
       ZERO_COUNT_FILL_OPACITY,
       DENSITY_FILL_OPACITY,
     ] as ExpressionSpecification,
-    // Fully opaque white border when total > 0; transparent when total is 0
+    // Fully opaque border (grey on light, white on dark) when total > 0; transparent when total is 0
     // so empty hexes (after time filter) leave no ghost edges.
     "fill-outline-color": [
       "case",
@@ -321,7 +325,7 @@ const getFeatureStatePaintProperties = (
       PLACEHOLDER_OUTLINE_COLOR,
       ["!", hasCount],
       ZERO_COUNT_OUTLINE_COLOR,
-      DENSITY_OUTLINE_COLOR,
+      outlineColor,
     ] as ExpressionSpecification,
   };
 };
