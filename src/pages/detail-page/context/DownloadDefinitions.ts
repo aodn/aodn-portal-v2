@@ -1,4 +1,5 @@
 import { BBox, MultiPolygon } from "geojson";
+import { Dayjs } from "@/utils/DayjsUtils";
 
 export enum DownloadConditionType {
   BBOX = "bbox",
@@ -239,6 +240,14 @@ export type MapSubsettingCapabilities = {
   hasCloudOptimisedData: boolean;
   /** The selected gridded raster product advertises at least one day. */
   griddedRasterHasDates: boolean;
+  /**
+   * Original NetCDFs download: at least one file has time. null = unknown
+   * (another download, still loading, or the call failed), so the map layer
+   * decides.
+   */
+  originalNetcdfsHasTime: boolean | null;
+  /** Same as above, for a bounding box. */
+  originalNetcdfsHasSpatial: boolean | null;
 };
 
 export const defaultMapSubsettingCapabilities: MapSubsettingCapabilities = {
@@ -251,6 +260,18 @@ export const defaultMapSubsettingCapabilities: MapSubsettingCapabilities = {
   downloadServiceAvailable: false,
   hasCloudOptimisedData: false,
   griddedRasterHasDates: false,
+  originalNetcdfsHasTime: null,
+  originalNetcdfsHasSpatial: null,
+};
+
+/** What the files of an original NetCDFs download cover. */
+export type OriginalNetcdfsCoverage = {
+  /** At least one file has time. */
+  hasTime: boolean;
+  /** First and last day of the files. Unset when there is no valid range. */
+  timeRange?: { min: Dayjs; max: Dayjs };
+  /** At least one file has a bounding box. */
+  hasSpatial: boolean;
 };
 
 /**
@@ -271,6 +292,12 @@ export const evaluateSubsettingSupport = (
 
   switch (type) {
     case SubsettingType.TimeSlider:
+      // Original NetCDFs: the files decide, not the map layer. A file
+      // without time is always in the list, so the filter only helps when
+      // some file has time.
+      if (caps.originalNetcdfsHasTime !== null) {
+        return caps.originalNetcdfsHasTime;
+      }
       // PMTiles density is filtered by date range from `.metadata` coverage.
       // Timeless tiles (`has_time: false`) have no real temporal dimension.
       if (isPMTilesSelected && caps.pmtilesHasTime === false) return false;
@@ -292,6 +319,10 @@ export const evaluateSubsettingSupport = (
       // false until DownloadCard's effect resolves the real service.
       if (caps.hasCloudOptimisedData) return true;
       if (!caps.downloadServiceAvailable) return false;
+      // Original NetCDFs: the files decide, same as the time slider.
+      if (caps.originalNetcdfsHasSpatial !== null) {
+        return caps.originalNetcdfsHasSpatial;
+      }
       return (
         isPMTilesSelected || (isGeoServerSelected && caps.geoServerDrawRect)
       );

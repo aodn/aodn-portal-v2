@@ -218,6 +218,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
     selectedWmsLayer,
     setSelectedWmsLayer,
     downloadService,
+    originalNetcdfsCoverage,
     selectedCoKey,
     setSelectedCoKey,
     selectionGeneration,
@@ -330,7 +331,13 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
         ? metadataRangeToDayjs(pmtilesPeriodRange)
         : null;
 
-    if (pmtilesDayjs) {
+    // Original NetCDFs: the first and last day of the files
+    const filesTimeRange = originalNetcdfsCoverage?.timeRange;
+
+    if (filesTimeRange) {
+      start = filesTimeRange.min;
+      end = filesTimeRange.max;
+    } else if (pmtilesDayjs) {
       start = pmtilesDayjs.minDate;
       end = pmtilesDayjs.maxDate;
     } else {
@@ -353,6 +360,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
     isWMSAvailable,
     selectedMapLayerId,
     pmtilesPeriodRange,
+    originalNetcdfsCoverage,
   ]);
 
   useEffect(() => {
@@ -555,6 +563,8 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
         downloadService !== DownloadServiceType.Unavailable,
       hasCloudOptimisedData,
       griddedRasterHasDates: hasGriddedDates,
+      originalNetcdfsHasTime: originalNetcdfsCoverage?.hasTime ?? null,
+      originalNetcdfsHasSpatial: originalNetcdfsCoverage?.hasSpatial ?? null,
     });
   }, [
     selectedMapLayerId,
@@ -567,6 +577,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
     minDateStamp,
     maxDateStamp,
     hasGriddedDates,
+    originalNetcdfsCoverage,
     setMapSubsettingCapabilities,
   ]);
 
