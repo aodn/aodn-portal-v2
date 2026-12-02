@@ -15,7 +15,7 @@ import ScaleControl from "../../../components/map/mapbox/controls/ScaleControl";
 import MapBox, {
   BaseMapPreference,
   getInitialStyle,
-  styles as baseMapStyles,
+  isDarkBaseMap,
 } from "../../../components/map/mapbox/Map";
 import Layers from "../../../components/map/mapbox/layers/Layers";
 import DrawRect from "../../../components/map/mapbox/controls/menu/DrawRect";
@@ -232,10 +232,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
   const [baseMapId, setBaseMapId] = useState<string>(
     () => getInitialStyle(DETAIL_BASE_MAP).id
   );
-  const pmtilesTone: BaseMapTone = baseMapStyles.find((s) => s.id === baseMapId)
-    ?.dark
-    ? "dark"
-    : "light";
+  const pmtilesTone: BaseMapTone = isDarkBaseMap(baseMapId) ? "dark" : "light";
   const isPMTilesLoading = pmtilesSupport === undefined;
 
   const [mapLayerConfig, setMapLayerConfig] = useState<

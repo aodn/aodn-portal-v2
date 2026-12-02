@@ -94,6 +94,9 @@ const getInitialStyle = (baseMap?: BaseMapPreference) => {
   );
 };
 
+const isDarkBaseMap = (styleId: string): boolean =>
+  styles.find((s) => s.id === styleId)?.dark === true;
+
 const { WEST_LON, EAST_LON, NORTH_LAT, SOUTH_LAT } =
   MapDefaultConfig.BBOX_ENDPOINTS;
 const defaultBbox = new mapboxgl.LngLatBounds([
@@ -448,4 +451,4 @@ const ReactMap = memo(
 ReactMap.displayName = "ReactMap";
 export default ReactMap;
 
-export { styles, getInitialStyle };
+export { styles, getInitialStyle, isDarkBaseMap };

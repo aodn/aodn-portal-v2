@@ -56,4 +56,51 @@ describe("BaseMapSwitcher", () => {
 
     expect(localStorage.length).toBe(0);
   });
+
+  it("reports the initial base map on mount", () => {
+    const onChange = vi.fn();
+
+    render(
+      <BaseMapSwitcher
+        map={createMockMap()}
+        baseMap={baseMap}
+        onChange={onChange}
+      />
+    );
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith("1");
+  });
+
+  it("reports the saved base map on mount", () => {
+    localStorage.setItem(KEY, "3");
+    const onChange = vi.fn();
+
+    render(
+      <BaseMapSwitcher
+        map={createMockMap()}
+        baseMap={baseMap}
+        onChange={onChange}
+      />
+    );
+
+    expect(onChange).toHaveBeenCalledWith("3");
+  });
+
+  it("reports the base map the user picks", async () => {
+    const onChange = vi.fn();
+    render(
+      <BaseMapSwitcher
+        map={createMockMap()}
+        baseMap={baseMap}
+        onChange={onChange}
+      />
+    );
+    onChange.mockClear();
+
+    await pickTopographic();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith("2");
+  });
 });
