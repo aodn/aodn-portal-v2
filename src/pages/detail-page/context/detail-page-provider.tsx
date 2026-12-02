@@ -1,9 +1,16 @@
 import { ErrorResponse } from "@/utils/ErrorBoundary";
 import { useParams } from "react-router-dom";
 import { FC, ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { fetchResultByUuidNoStore } from "@/app/store/searchReducer";
+import {
+  DatasetMetadata,
+  fetchDatasetMetadataByUuid,
+  fetchResultByUuidNoStore,
+} from "@/app/store/searchReducer";
 import { DetailPageContext } from "./detail-page-context";
-import { OGCCollection } from "@/app/store/OGCCollectionDefinitions";
+import {
+  OGCCollection,
+  ORIGINAL_NETCDFS_KEY,
+} from "@/app/store/OGCCollectionDefinitions";
 import { DownloadServiceType } from "@/app/store/datasetEnums";
 import { useAppDispatch } from "@/app/store/hooks";
 import {
@@ -12,8 +19,10 @@ import {
   evaluateSubsettingSupport,
   IDownloadCondition,
   MapSubsettingCapabilities,
+  OriginalNetcdfsCoverage,
   SubsettingType,
 } from "./DownloadDefinitions";
+import { periodNumberToDayjs } from "@/components/map/mapbox/layers/pmtiles/Common";
 import "mapbox-gl/dist/mapbox-gl.css";
 import "@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css";
 import { AnalyticsEvent } from "@/analytics/analyticsEvents";
@@ -26,6 +35,25 @@ import {
 interface DetailPageProviderProps {
   children: ReactNode;
 }
+
+// Exported for unit tests. Reads the original NetCDFs key of
+// `dataset_metadata`. Returns null when it gives no answer, so the map layer
+// decides as before.
+export const toOriginalNetcdfsCoverage = (
+  metadata: DatasetMetadata | undefined
+): OriginalNetcdfsCoverage | null => {
+  const item = metadata?.[ORIGINAL_NETCDFS_KEY];
+  // No `time` key means an older backend that does not send it
+  if (!item || item.time === undefined) return null;
+  const { time } = item;
+  const min = time ? periodNumberToDayjs(time.min_date) : undefined;
+  const max = time ? periodNumberToDayjs(time.max_date) : undefined;
+  return {
+    hasTime: time !== null,
+    timeRange: min && max && !min.isAfter(max) ? { min, max } : undefined,
+    hasSpatial: item.lat != null && item.lng != null,
+  };
+};
 
 export const DetailPageProvider: FC<DetailPageProviderProps> = ({
   children,
@@ -60,6 +88,17 @@ export const DetailPageProvider: FC<DetailPageProviderProps> = ({
   );
   const [mapSubsettingCapabilities, setMapSubsettingCapabilities] =
     useState<MapSubsettingCapabilities>(defaultMapSubsettingCapabilities);
+  const [coverageResult, setCoverageResult] = useState<{
+    uuid: string;
+    coverage: OriginalNetcdfsCoverage | null;
+  }>();
+  // Only use a result for this collection and this download
+  const isOriginalNetcdfs =
+    downloadService === DownloadServiceType.OriginalNetcdfs;
+  const originalNetcdfsCoverage =
+    isOriginalNetcdfs && coverageResult && coverageResult.uuid === uuid
+      ? coverageResult.coverage
+      : null;
 
   const getAndSetDownloadConditions = useCallback(
     (
@@ -166,6 +205,29 @@ export const DetailPageProvider: FC<DetailPageProviderProps> = ({
     };
   }, [dispatch, uuid]);
 
+  // Original NetCDFs: ask which filters the files support. While this loads,
+  // or if it fails, the map layer decides as before.
+  useEffect(() => {
+    if (!uuid || !isOriginalNetcdfs) return;
+    let cancelled = false;
+    dispatch(fetchDatasetMetadataByUuid(uuid))
+      .unwrap()
+      .then((metadata) => {
+        if (cancelled) return;
+        setCoverageResult({
+          uuid,
+          coverage: toOriginalNetcdfsCoverage(metadata),
+        });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.warn("Cannot get the original NetCDFs coverage:", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dispatch, uuid, isOriginalNetcdfs]);
+
   // Layer-aware: GeoServer time support does not imply PMTiles time (and vice versa).
   const isSubsettingSupported = useCallback(
     (type: SubsettingType) =>
@@ -198,6 +260,7 @@ export const DetailPageProvider: FC<DetailPageProviderProps> = ({
         setLastSelectedMapLayer,
         downloadService,
         setDownloadService,
+        originalNetcdfsCoverage,
         mapSubsettingCapabilities,
         setMapSubsettingCapabilities,
         isSubsettingSupported,

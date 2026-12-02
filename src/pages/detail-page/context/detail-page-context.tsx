@@ -6,6 +6,7 @@ import {
   DownloadConditionType,
   IDownloadCondition,
   MapSubsettingCapabilities,
+  OriginalNetcdfsCoverage,
   SubsettingType,
 } from "./DownloadDefinitions";
 import {
@@ -43,6 +44,8 @@ export interface DetailPageContextType {
   >;
   downloadService: DownloadServiceType;
   setDownloadService: Dispatch<SetStateAction<DownloadServiceType>>;
+  /** Time and area of the original NetCDFs files. null = unknown. */
+  originalNetcdfsCoverage: OriginalNetcdfsCoverage | null;
   /** Live map-layer subsetting capabilities (published by MapPanel). */
   mapSubsettingCapabilities: MapSubsettingCapabilities;
   setMapSubsettingCapabilities: Dispatch<
@@ -71,6 +74,7 @@ const DetailPageContextDefault: DetailPageContextType = {
   setLastSelectedMapLayer: () => {},
   downloadService: DownloadServiceType.Unavailable,
   setDownloadService: () => {},
+  originalNetcdfsCoverage: null,
   mapSubsettingCapabilities: defaultMapSubsettingCapabilities,
   setMapSubsettingCapabilities: () => {},
   isSubsettingSupported: () => false,
