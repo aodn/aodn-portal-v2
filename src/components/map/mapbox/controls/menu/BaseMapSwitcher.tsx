@@ -1,5 +1,6 @@
 import React, {
   useEffect,
+  useRef,
   useState,
   useCallback,
   startTransition,
@@ -72,6 +73,12 @@ const BaseMapSwitcher: React.FC<BaseMapSwitcherProps> = ({
   );
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
 
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
   const handleClick = useCallback((event: MouseEvent<HTMLButtonElement>) => {
     setAnchorEl((prev) => (prev === null ? event.currentTarget : null));
   }, []);
@@ -86,7 +93,7 @@ const BaseMapSwitcher: React.FC<BaseMapSwitcherProps> = ({
       if (target) {
         map?.setStyle(target.style);
         setCurrentStyle(id);
-        onChange?.(id);
+        onChangeRef.current?.(id);
         setAttributionControl((a) => {
           if (a) {
             // Remove any existing custom attribution control
@@ -105,7 +112,7 @@ const BaseMapSwitcher: React.FC<BaseMapSwitcherProps> = ({
         });
       }
     },
-    [map, onChange]
+    [map]
   );
 
   useEffect(() => {

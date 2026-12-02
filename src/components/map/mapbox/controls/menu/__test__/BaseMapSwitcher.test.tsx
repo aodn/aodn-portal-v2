@@ -103,4 +103,37 @@ describe("BaseMapSwitcher", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith("2");
   });
+
+  it("does not set the style again when the parent passes a new onChange", () => {
+    const map = createMockMap();
+    const { rerender } = render(
+      <BaseMapSwitcher map={map} baseMap={baseMap} onChange={vi.fn()} />
+    );
+    expect(map.setStyle).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <BaseMapSwitcher map={map} baseMap={baseMap} onChange={vi.fn()} />
+    );
+    rerender(
+      <BaseMapSwitcher map={map} baseMap={baseMap} onChange={vi.fn()} />
+    );
+
+    expect(map.setStyle).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports to the latest onChange", async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const map = createMockMap();
+    const { rerender } = render(
+      <BaseMapSwitcher map={map} baseMap={baseMap} onChange={first} />
+    );
+    rerender(<BaseMapSwitcher map={map} baseMap={baseMap} onChange={second} />);
+    first.mockClear();
+
+    await pickTopographic();
+
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith("2");
+  });
 });
