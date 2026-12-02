@@ -236,6 +236,8 @@ const ReactMap = memo(
         // Keep pinch zoom but stop two-finger rotation and two-finger tilt.
         map.touchZoomRotate.disableRotation();
         map.touchPitch.disable();
+        // Shift+arrow keys rotate and tilt; arrow pan and +/- zoom stay on.
+        map.keyboard.disableRotation();
 
         // No map may zoom out past one whole world, or mapbox repeats
         // longitudes and stops keeping the view centred.
