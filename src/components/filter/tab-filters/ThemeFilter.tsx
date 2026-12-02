@@ -11,6 +11,13 @@ import { StyledToggleButton } from "../../common/buttons/StyledToggleButton";
 import { TabFilterType } from "../FilterDefinition";
 import { portalTheme } from "../../../styles";
 
+const HIDDEN_THEME: Array<{ label: string; about: string }> = [
+  {
+    label: "Backscattering",
+    about: "http://vocab.aodn.org.au/def/parameter_classes/category/47",
+  },
+];
+
 interface ThemeFilterProps extends TabFilterType {
   sx?: SxProps;
 }
@@ -52,8 +59,17 @@ const ThemeFilter: FC<ThemeFilterProps> = ({ filters, setFilters, sx }) => {
           // localeCompare() is better for handling of international characters eg. non-English text
           .sort((a, b) => a.label.localeCompare(b.label));
 
-        setAllVocabs(secondLevelVocabs);
-        setButtonLabels(secondLevelVocabs.map((vocab) => vocab.label));
+        // Filter out hidden themes
+        const filteredVocabs = secondLevelVocabs.filter(
+          (vocab) =>
+            !HIDDEN_THEME.some(
+              (hidden) =>
+                vocab.label === hidden.label || vocab.about === hidden.about
+            )
+        );
+
+        setAllVocabs(filteredVocabs);
+        setButtonLabels(filteredVocabs.map((vocab) => vocab.label));
       })
       .catch((error) =>
         console.error("Error fetching parameterVocabs:", error)
