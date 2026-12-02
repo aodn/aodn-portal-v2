@@ -322,7 +322,7 @@ const getFeatureStatePaintProperties = (
     "fill-outline-color": [
       "case",
       ["!", totalIsSet],
-      outlineColor,
+      PLACEHOLDER_OUTLINE_COLOR,
       ["!", hasCount],
       ZERO_COUNT_OUTLINE_COLOR,
       outlineColor,
