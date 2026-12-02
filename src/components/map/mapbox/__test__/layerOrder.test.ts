@@ -3,16 +3,21 @@ import type { Map as MapboxMap } from "mapbox-gl";
 import {
   addDataLayer,
   addMenuOverlayLayer,
+  addRasterDataLayer,
   ensureMenuOverlayLayersOnTop,
   getDataLayerBeforeId,
+  getFirstBaseLabelLayerId,
   getFirstDrawLayerId,
   getFirstMenuOverlayLayerId,
   getMenuOverlayBeforeId,
   isMenuOverlayLayerId,
 } from "../layerOrder";
 
-const makeMap = (layerIds: string[]): MapboxMap => {
-  const layers = layerIds.map((id) => ({ id }));
+const makeMap = (
+  layerIds: string[],
+  specs: Record<string, object> = {}
+): MapboxMap => {
+  const layers = layerIds.map((id) => ({ id, ...specs[id] }));
   return {
     getStyle: () => ({ layers }),
     getLayer: (id: string) => (layerIds.includes(id) ? { id } : undefined),
@@ -154,6 +159,61 @@ describe("layerOrder", () => {
       const map = makeMap(["cluster-layer"]);
       ensureMenuOverlayLayersOnTop(map);
       expect(map.moveLayer).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("addRasterDataLayer", () => {
+    const specs = {
+      land: { type: "background" },
+      "road-label": { type: "symbol", source: "composite" },
+      "country-label": { type: "symbol", source: "composite" },
+      "cluster-count": { type: "symbol", source: "cluster-source" },
+    };
+    const layer = { id: "gridded", type: "raster" as const };
+
+    it("finds the first base map label layer, ignoring app symbol layers", () => {
+      const map = makeMap(
+        ["land", "cluster-count", "road-label", "country-label"],
+        specs
+      );
+      expect(getFirstBaseLabelLayerId(map)).toBe("road-label");
+    });
+
+    it("inserts below the base map labels", () => {
+      const map = makeMap(
+        [
+          "land",
+          "road-label",
+          "country-label",
+          "static-geojson-m-layer-x",
+          "gl-draw-polygon-fill.cold",
+        ],
+        specs
+      );
+
+      addRasterDataLayer(map, layer as any);
+
+      expect(map.addLayer).toHaveBeenCalledWith(layer, "road-label");
+    });
+
+    it("falls back to the data layer position when the base has no labels", () => {
+      const map = makeMap(
+        ["land", "static-geojson-m-layer-x", "gl-draw-polygon-fill.cold"],
+        specs
+      );
+
+      addRasterDataLayer(map, layer as any);
+
+      expect(map.addLayer).toHaveBeenCalledWith(
+        layer,
+        "static-geojson-m-layer-x"
+      );
+    });
+
+    it("adds at top when there are no labels, overlays or draw layers", () => {
+      const map = makeMap(["land"], specs);
+      addRasterDataLayer(map, layer as any);
+      expect(map.addLayer).toHaveBeenCalledWith(layer);
     });
   });
 });

@@ -7,7 +7,7 @@ import { isMapDrawModeActive } from "@/utils/MapUtils";
 import MapContext from "../../../MapContext";
 import { LayerBasicType } from "../../Layers";
 import { MapDefaultConfig, MapEventEnum } from "../../../constants";
-import { addDataLayer } from "../../../layerOrder";
+import { addRasterDataLayer } from "../../../layerOrder";
 import MapLayerSelect from "../../../component/MapLayerSelect";
 import { TestHelper } from "../../../../../common/test/helper";
 import {
@@ -95,9 +95,9 @@ const GriddedRasterLayer: FC<GriddedRasterLayerProps> = ({
         });
       }
       if (!map.getLayer(tileLayerId)) {
-        // addDataLayer, never map.addLayer: keeps the raster below overlays
-        // and the gl-draw rectangle.
-        addDataLayer(map, {
+        // addRasterDataLayer, never map.addLayer: keeps the raster below the
+        // base map labels, overlays and the gl-draw rectangle.
+        addRasterDataLayer(map, {
           id: tileLayerId,
           type: "raster",
           source: sourceId,
