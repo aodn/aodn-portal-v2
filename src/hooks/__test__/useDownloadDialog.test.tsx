@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TRACKED_DOWNLOAD_IDS_KEY } from "@/utils/DownloadStorageUtils";
 import { useDownloadDialog } from "@/hooks/useDownloadDialog";
+import { trackCustomEvent } from "@/analytics/customEventTracker";
+import { AnalyticsEvent } from "@/analytics/analyticsEvents";
 
 const { mockDispatch, mockProcessDatasetDownload } = vi.hoisted(() => ({
   mockDispatch: vi.fn(),
@@ -31,6 +33,7 @@ vi.mock("@/pages/detail-page/context/detail-page-context", () => ({
       id: "collection-id",
       title: "Test Ocean Data Collection",
     },
+    downloadService: "OriginalNetcdfs",
   }),
 }));
 
@@ -109,6 +112,17 @@ describe("useDownloadDialog", () => {
       })
     );
     await waitFor(() => expect(result.current.createdJobID).toBe(JOB_ID));
+  });
+
+  it("tracks which download service was used", async () => {
+    const { result } = renderHook(() => useDownloadDialog(true, vi.fn()));
+
+    submit(result);
+
+    expect(trackCustomEvent).toHaveBeenCalledWith(
+      AnalyticsEvent.DOWNLOAD_CO_DATA,
+      expect.objectContaining({ download_service: "OriginalNetcdfs" })
+    );
   });
 
   it("does not send the citation or usage constraints", async () => {
