@@ -66,6 +66,7 @@ import {
 } from "./GriddedTileDefinitions";
 import { DownloadExecutionResponse } from "./DownloadStatusDefinitions";
 import { DatasetStatus } from "./datasetEnums";
+import { DatasetMetadata } from "./DatasetMetadataDefinitions";
 
 export { DatasetFrequency, DatasetStatus } from "./datasetEnums";
 export type {
@@ -368,19 +369,6 @@ const fetchCollectionStatusesNoStore = createAsyncThunk<
     .catch(errorHandling(thunkApi))
 );
 
-export interface DatasetMetadataItem {
-  uuid: string;
-  dname: string;
-  lat?: Record<string, unknown> | null;
-  lng?: Record<string, unknown> | null;
-  depth?: Record<string, unknown> | null;
-  // "cloud_optimised" or "data_index"
-  type?: string;
-  time?: { min_date: number; max_date: number } | null;
-}
-
-export type DatasetMetadata = Record<string, DatasetMetadataItem>;
-
 const toIsoDateOrUnspecified = (value: string, endOfDay = false): string =>
   value === "non-specified"
     ? value
@@ -586,35 +574,6 @@ const fetchParameterVocabsWithStore = createAsyncThunk<
   { rejectValue: ErrorResponse }
 >("search/fetchParameterVocabsWithStore", searchParameterVocabs);
 
-const searcher = createSlice({
-  name: "search",
-  initialState: initialState,
-  reducers: {},
-  extraReducers(builder) {
-    builder
-      .addCase(fetchResultWithStore.fulfilled, (state, action) => {
-        state.collectionsQueryResult.result = jsonToOGCCollections(
-          // payload must be serializable aka no class method, so we need to defer class creation until here
-          action.payload
-        );
-        state.collectionsQueryResult.query = action.meta.arg;
-      })
-      .addCase(fetchResultAppendStore.fulfilled, (state, action) => {
-        // payload must be serializable aka no class method, so we need to defer class creation until here
-        const new_collections = jsonToOGCCollections(action.payload);
-        // Create a new instance so in case people need to use useState it signal an update
-        const collections = state.collectionsQueryResult.result.clone();
-        collections.merge(new_collections);
-
-        state.collectionsQueryResult.result = collections;
-        state.collectionsQueryResult.query = action.meta.arg;
-      })
-      .addCase(fetchParameterVocabsWithStore.fulfilled, (state, action) => {
-        state.parameterVocabsResult = action.payload;
-      });
-  },
-});
-
 const fetchGeoServerMapFeature = createAsyncThunk<
   MapFeatureResponse,
   MapFeatureRequest,
@@ -702,33 +661,31 @@ const fetchGeoServerMapLayers = createAsyncThunk<
  */
 const fetchGeoServerDownloadLayers = createAsyncThunk<
   Array<DownloadLayersResponse>,
-  MapFeatureRequest & { skipRetries?: boolean },
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
->(
-  "geoserver/fetchGeoServerDownloadLayers",
-  ({ skipRetries, ...request }, thunkApi) => {
-    return ogcAxiosWithRetry
-      .get<DownloadLayersResponse[]>(
-        `/ogc/collections/${request.uuid}/items/wfs_layers`,
-        {
-          params: request,
-          timeout: TIMEOUT,
-          signal: thunkApi.signal,
-          ...(skipRetries && { "axios-retry": { retries: 0 } }),
-          // 401 (not on the allow list) and 404 (no layer) are normal answers,
-          // do not log them as HTTP errors
-          validateStatus: (status) =>
-            (status >= 200 && status < 300) || status === 401 || status === 404,
-        }
-      )
-      .then((response) =>
-        response.status === 200 && Array.isArray(response.data)
-          ? response.data
-          : []
-      )
-      .catch(errorHandling(thunkApi));
-  }
-);
+>("geoserver/fetchGeoServerDownloadLayers", (arg, thunkApi) => {
+  const { request, retryConfig } = withRetryOptions(arg);
+  return ogcAxiosWithRetry
+    .get<DownloadLayersResponse[]>(
+      `/ogc/collections/${request.uuid}/items/wfs_layers`,
+      {
+        params: request,
+        timeout: TIMEOUT,
+        signal: thunkApi.signal,
+        ...retryConfig,
+        // 401 (not on the allow list) and 404 (no layer) are normal answers,
+        // do not log them as HTTP errors
+        validateStatus: (status) =>
+          (status >= 200 && status < 300) || status === 401 || status === 404,
+      }
+    )
+    .then((response) =>
+      response.status === 200 && Array.isArray(response.data)
+        ? response.data
+        : []
+    )
+    .catch(errorHandling(thunkApi));
+});
 
 const fetchGriddedTileProducts = createAsyncThunk<
   TileProductsResponse,
@@ -967,6 +924,35 @@ const createSearchParamFrom = (
 
   return p;
 };
+
+const searcher = createSlice({
+  name: "search",
+  initialState: initialState,
+  reducers: {},
+  extraReducers(builder) {
+    builder
+      .addCase(fetchResultWithStore.fulfilled, (state, action) => {
+        state.collectionsQueryResult.result = jsonToOGCCollections(
+          // payload must be serializable aka no class method, so we need to defer class creation until here
+          action.payload
+        );
+        state.collectionsQueryResult.query = action.meta.arg;
+      })
+      .addCase(fetchResultAppendStore.fulfilled, (state, action) => {
+        // payload must be serializable aka no class method, so we need to defer class creation until here
+        const new_collections = jsonToOGCCollections(action.payload);
+        // Create a new instance so in case people need to use useState it signal an update
+        const collections = state.collectionsQueryResult.result.clone();
+        collections.merge(new_collections);
+
+        state.collectionsQueryResult.result = collections;
+        state.collectionsQueryResult.query = action.meta.arg;
+      })
+      .addCase(fetchParameterVocabsWithStore.fulfilled, (state, action) => {
+        state.parameterVocabsResult = action.payload;
+      });
+  },
+});
 
 export {
   createSuggesterParamFrom,

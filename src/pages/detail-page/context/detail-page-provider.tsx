@@ -2,10 +2,10 @@ import { ErrorResponse } from "@/utils/ErrorBoundary";
 import { useParams } from "react-router-dom";
 import { FC, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
-  DatasetMetadata,
   fetchDatasetMetadataByUuid,
   fetchResultByUuidNoStore,
 } from "@/app/store/searchReducer";
+import { DatasetMetadata } from "@/app/store/DatasetMetadataDefinitions";
 import { DetailPageContext } from "./detail-page-context";
 import {
   OGCCollection,

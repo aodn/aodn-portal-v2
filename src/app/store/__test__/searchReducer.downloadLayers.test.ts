@@ -71,11 +71,11 @@ describe("fetchGeoServerDownloadLayers", () => {
       fetchLayers({
         uuid: "abc",
         enableGeoServerWhiteList: true,
-        skipRetries: true,
+        maxRetries: 0,
       }).unwrap()
     ).rejects.toBeDefined();
     expect(requests).toBe(1);
-    expect(requestedUrl?.searchParams.has("skipRetries")).toBe(false);
+    expect(requestedUrl?.searchParams.has("maxRetries")).toBe(false);
   });
 
   it("retries a transient 503 by default", async () => {
