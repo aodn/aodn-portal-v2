@@ -566,11 +566,11 @@ export class OGCCollection {
     }
     return toDatasetType(summaryLink);
   };
-  // Get the display name of a CO key. Find the key's Jupyter notebook link (its
-  // file name is the key name) and use its description, else the text after
-  // the "-" in its title. Fall back to the key without its extension. Display
-  // only: download with the key.
-  getCODatasetLabel = (key: string): string => {
+  // Get the readable name of a CO key, with or without its extension. Find the
+  // key's Jupyter notebook link (its file name is the key name) and use its
+  // description, else the text after the "-" in its title. Undefined when
+  // there is none.
+  getCODatasetReadableName = (key: string): string | undefined => {
     const keyName = key.replace(CO_KEY_EXTENSION, "");
     const titleStart = OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE.toLowerCase();
     const notebookLink = this.links?.find(
@@ -586,8 +586,12 @@ export class OGCCollection {
     const dashIndex = afterTitleStart.indexOf("-");
     const name =
       dashIndex >= 0 ? afterTitleStart.slice(dashIndex + 1).trim() : "";
-    return name || keyName;
+    return name || undefined;
   };
+  // Get the display name of a CO key: its readable name, else the key without
+  // its extension. Display only: download with the key.
+  getCODatasetLabel = (key: string): string =>
+    this.getCODatasetReadableName(key) ?? key.replace(CO_KEY_EXTENSION, "");
   // Get the original netcdfs link, a list of the source netcdf files
   getOriginalNetcdfsLink = (): ILink | undefined =>
     this.links?.find(
