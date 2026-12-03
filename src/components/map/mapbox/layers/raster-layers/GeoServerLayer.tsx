@@ -15,7 +15,7 @@ import { LayerBasicType, LayerSelectable } from "../Layers";
 import { mergeWithDefaults } from "@/utils/ObjectUtils";
 import { formatToUrl } from "@/utils/UrlUtils";
 import { MapDefaultConfig, MapEventEnum } from "../../constants";
-import { addDataLayer } from "../../layerOrder";
+import { addRasterDataLayer } from "../../layerOrder";
 import { Position } from "geojson";
 import { TestHelper } from "../../../../common/test/helper";
 import {
@@ -405,7 +405,7 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
       if (isWMSAvailable) {
         // Add the raster layer, do not add any fitBounds here, it makes the map animate strange. Control it at map level
         if (map && !map.getLayer(titleLayerId)) {
-          addDataLayer(map, {
+          addRasterDataLayer(map, {
             id: titleLayerId,
             type: "raster",
             source: sourceLayerId,
