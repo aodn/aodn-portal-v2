@@ -81,9 +81,10 @@ export const getMenuOverlayBeforeId = (map: MapboxMap): string | undefined => {
 };
 
 /**
- * Source id Mapbox hosted styles (streets, outdoors, satellite) use for their
- * vector tiles. App layers use their own sources, so a symbol layer on this
- * source is a base map label.
+ * Mapbox hosted styles (streets, outdoors, satellite) name their vector tile
+ * source "composite". This is a Mapbox convention. Symbol layer on this source is
+ * map label. Our custom World Imagery style has no labels. We only need to put this
+ * symbol layer on top of gridded raster layers so they remain readable.
  */
 const BASE_MAP_SOURCE_ID = "composite";
 
