@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppDispatch } from "@/app/store/hooks";
 import { fetchGriddedTileProducts } from "@/app/store/searchReducer";
-import { GriddedRasterProduct } from "@/app/store/GriddedTileDefinitions";
+import {
+  GriddedRasterProduct,
+  TileProductsResponse,
+} from "@/app/store/GriddedTileDefinitions";
 import { OGCCollection } from "@/app/store/OGCCollectionDefinitions";
 import { shouldQueryGriddedTiles, toGriddedRasterProducts } from "./Common";
 
@@ -15,7 +18,8 @@ interface GriddedRasterProductsResult {
 interface SettledState {
   uuid: string;
   attempt: number;
-  products: GriddedRasterProduct[];
+  // Raw listing, so labels can follow the collection without a new request.
+  response?: TileProductsResponse;
   error: boolean;
 }
 
@@ -38,14 +42,12 @@ const useGriddedRasterProducts = (
 
     request
       .unwrap()
-      .then((response) =>
-        setSettled({
-          uuid,
-          attempt,
-          products: toGriddedRasterProducts(response),
-          error: false,
-        })
-      )
+      .then((response) => {
+        // Throws on a malformed listing, so it is reported as an error here
+        // rather than during render.
+        toGriddedRasterProducts(response);
+        setSettled({ uuid, attempt, response, error: false });
+      })
       .catch((e) => {
         if (e?.name === "AbortError") return;
         console.warn(
@@ -53,9 +55,9 @@ const useGriddedRasterProducts = (
           e
         );
         setSettled((prev) => {
-          const priorProducts =
-            prev?.uuid === uuid && !prev.error ? prev.products : NO_PRODUCTS;
-          return { uuid, attempt, products: priorProducts, error: true };
+          const priorResponse =
+            prev?.uuid === uuid && !prev.error ? prev.response : undefined;
+          return { uuid, attempt, response: priorResponse, error: true };
         });
       });
 
@@ -68,13 +70,21 @@ const useGriddedRasterProducts = (
     // A result belongs to the uuid it was fetched for. Anything else is stale,
     // so it degrades to "no products" rather than painting another collection's.
     const current = settled?.uuid === uuid ? settled : undefined;
+    // Labels use the readable dataset name from the collection's notebook
+    // links. Built here, not in the fetch effect, so a new collection object
+    // doesn't fetch again.
+    const products = current?.response
+      ? toGriddedRasterProducts(current.response, undefined, (dataset) =>
+          collection?.getCODatasetReadableName(dataset)
+        )
+      : NO_PRODUCTS;
     return {
-      products: current?.products ?? NO_PRODUCTS,
+      products,
       loading: enabled && current?.attempt !== attempt,
       error: current?.error ?? false,
       retry,
     };
-  }, [attempt, enabled, retry, settled, uuid]);
+  }, [attempt, collection, enabled, retry, settled, uuid]);
 };
 
 export default useGriddedRasterProducts;

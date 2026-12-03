@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   applyRenderStyleToTemplate,
   buildGriddedLegendUrl,
@@ -189,9 +189,67 @@ describe("formatProductLabel", () => {
   it("falls back to the dataset alone when there is no variable", () => {
     expect(formatProductLabel({ id: "some_dataset" })).toBe("some dataset");
   });
+
+  it("uses the resolver's readable dataset name and keeps the variables", () => {
+    const getDatasetName = vi.fn(() => "OceanCurrent - Near real time");
+
+    expect(
+      formatProductLabel(
+        {
+          id: "model_sea_level_anomaly_gridded_realtime:gsla",
+          variable: "GSLA",
+        },
+        getDatasetName
+      )
+    ).toBe("OceanCurrent - Near real time — GSLA");
+    expect(getDatasetName).toHaveBeenCalledWith(
+      "model_sea_level_anomaly_gridded_realtime"
+    );
+  });
+
+  it("falls back to underscores as spaces when the resolver has no name", () => {
+    expect(
+      formatProductLabel(
+        { id: "satellite_austemp_sst-anomaly_australia:sst", variable: "sst" },
+        () => undefined
+      )
+    ).toBe("satellite austemp sst-anomaly australia — sst");
+  });
 });
 
 describe("toGriddedRasterProducts", () => {
+  it("labels every product with the resolver's dataset name", () => {
+    const names: Record<string, string> = {
+      model_sea_level_anomaly_gridded_realtime: "OceanCurrent - Gridded SLA",
+    };
+    const products = toGriddedRasterProducts(
+      {
+        products: [
+          visualProduct(),
+          visualProduct({
+            id: "model_sea_level_anomaly_gridded_realtime:gsl",
+            variable: "GSL",
+          }),
+          visualProduct({ id: "other_dataset:sst", variable: "sst" }),
+        ],
+      },
+      undefined,
+      (dataset) => names[dataset]
+    );
+
+    expect(products.map((p) => [p.id, p.label])).toEqual([
+      [
+        "model_sea_level_anomaly_gridded_realtime:gsla",
+        "OceanCurrent - Gridded SLA — GSLA",
+      ],
+      [
+        "model_sea_level_anomaly_gridded_realtime:gsl",
+        "OceanCurrent - Gridded SLA — GSL",
+      ],
+      ["other_dataset:sst", "other dataset — sst"],
+    ]);
+  });
+
   it("returns an empty list for an empty or absent products array", () => {
     expect(toGriddedRasterProducts({ products: [] })).toEqual([]);
     expect(toGriddedRasterProducts({})).toEqual([]);

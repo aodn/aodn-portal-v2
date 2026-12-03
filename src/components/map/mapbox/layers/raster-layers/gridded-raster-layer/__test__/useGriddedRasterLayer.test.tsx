@@ -33,6 +33,7 @@ const zarrCollection = (uuid: string): OGCCollection =>
   ({
     id: uuid,
     getDatasetType: () => [DatasetType.ZARR],
+    getCODatasetReadableName: () => undefined,
   }) as unknown as OGCCollection;
 
 describe("useGriddedRasterLayer", () => {

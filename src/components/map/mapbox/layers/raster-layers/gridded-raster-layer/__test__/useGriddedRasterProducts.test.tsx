@@ -31,10 +31,14 @@ const payload = (id: string): TileProductsResponse => ({
   ],
 });
 
-const zarrCollection = (uuid: string): OGCCollection =>
+const zarrCollection = (
+  uuid: string,
+  readableNames: Record<string, string> = {}
+): OGCCollection =>
   ({
     id: uuid,
     getDatasetType: () => [DatasetType.ZARR],
+    getCODatasetReadableName: (key: string) => readableNames[key],
   }) as unknown as OGCCollection;
 
 const parquetCollection = (uuid: string): OGCCollection =>
@@ -177,6 +181,52 @@ describe("useGriddedRasterProducts", () => {
     await waitFor(() => expect(result.current.products).toHaveLength(1));
     expect(result.current.error).toBe(false);
     expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it("labels products with the collection's readable dataset name", async () => {
+    vi.spyOn(ogcAxiosWithRetry, "get").mockResolvedValue({
+      data: payload("model_sea_level_anomaly_gridded_realtime:gsla"),
+    } as any);
+
+    const { result } = renderHook(
+      () =>
+        useGriddedRasterProducts(
+          zarrCollection("uuid-readable", {
+            model_sea_level_anomaly_gridded_realtime:
+              "OceanCurrent - Gridded sea level anomaly - Near real time",
+          })
+        ),
+      { wrapper }
+    );
+
+    await waitFor(() => expect(result.current.products).toHaveLength(1));
+    expect(result.current.products[0]).toMatchObject({
+      id: "model_sea_level_anomaly_gridded_realtime:gsla",
+      label: "OceanCurrent - Gridded sea level anomaly - Near real time — GSLA",
+    });
+  });
+
+  it("relabels without fetching again for a new collection object with the same uuid", async () => {
+    const spy = vi.spyOn(ogcAxiosWithRetry, "get").mockResolvedValue({
+      data: payload("a_b:one"),
+    } as any);
+
+    const { result, rerender } = renderHook(
+      ({ collection }: { collection: OGCCollection }) =>
+        useGriddedRasterProducts(collection),
+      { wrapper, initialProps: { collection: zarrCollection("uuid-same") } }
+    );
+
+    await waitFor(() => expect(result.current.products).toHaveLength(1));
+    expect(result.current.products[0].label).toBe("a b — GSLA");
+
+    rerender({
+      collection: zarrCollection("uuid-same", { a_b: "Readable A B" }),
+    });
+
+    expect(result.current.products[0].label).toBe("Readable A B — GSLA");
+    expect(result.current.loading).toBe(false);
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it("makes no request at all for a non-zarr collection", async () => {

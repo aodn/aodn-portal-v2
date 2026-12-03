@@ -720,6 +720,86 @@ describe("OGCCollection", () => {
     });
   });
 
+  describe("getCODatasetReadableName", () => {
+    const notebookLink = (
+      keyName: string,
+      title: string,
+      description?: string
+    ) => ({
+      rel: "related",
+      type: "application/x-ipynb+json",
+      href: `https://github.com/aodn/aodn_cloud_optimised/blob/main/notebooks/${keyName}.ipynb`,
+      title,
+      description,
+    });
+
+    it("returns the description, else the text after the dash in the title", () => {
+      const collection = new OGCCollection();
+      collection.links = [
+        notebookLink(
+          "model_sea_level_anomaly_gridded_realtime",
+          OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE,
+          "OceanCurrent - Gridded sea level anomaly - Near real time"
+        ),
+        notebookLink(
+          "animal_ctd",
+          `${OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE} - Real time - CTD profile`
+        ),
+      ];
+
+      expect(
+        collection.getCODatasetReadableName(
+          "model_sea_level_anomaly_gridded_realtime.zarr"
+        )
+      ).toBe("OceanCurrent - Gridded sea level anomaly - Near real time");
+      expect(collection.getCODatasetReadableName("animal_ctd.parquet")).toBe(
+        "Real time - CTD profile"
+      );
+    });
+
+    it("accepts a key with no extension", () => {
+      const collection = new OGCCollection();
+      collection.links = [
+        notebookLink(
+          "model_sea_level_anomaly_gridded_realtime",
+          OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE,
+          "OceanCurrent - Gridded sea level anomaly - Near real time"
+        ),
+      ];
+
+      expect(
+        collection.getCODatasetReadableName(
+          "model_sea_level_anomaly_gridded_realtime"
+        )
+      ).toBe("OceanCurrent - Gridded sea level anomaly - Near real time");
+    });
+
+    it.each([
+      ["no links", undefined],
+      [
+        "a notebook link with no name after the title",
+        [notebookLink("animal_ctd", OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE)],
+      ],
+      [
+        "only another key's notebook link",
+        [
+          notebookLink(
+            "animal_gps",
+            OPTIMIZED_PYTHON_NOTEBOOK_LINK_TITLE,
+            "Animal tracking - GPS"
+          ),
+        ],
+      ],
+    ])("is undefined for %s", (_, links) => {
+      const collection = new OGCCollection();
+      collection.links = links;
+
+      expect(
+        collection.getCODatasetReadableName("animal_ctd.parquet")
+      ).toBeUndefined();
+    });
+  });
+
   describe("isIntegrated", () => {
     it.each([
       [["imos"], false],

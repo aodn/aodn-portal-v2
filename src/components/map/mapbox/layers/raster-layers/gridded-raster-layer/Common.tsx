@@ -258,14 +258,23 @@ export const buildTileDateMarks = (dates?: string[]): TileDateMarks => {
   };
 };
 
-/** `"a_b:GSLA"` + `["UCUR","VCUR"]` -> `"a b — UCUR + VCUR"`. */
-export const formatProductLabel = (product: TileProduct): string => {
+/** Readable name of a product id's dataset part, undefined when it has none. */
+export type GriddedDatasetNameResolver = (
+  dataset: string
+) => string | undefined;
+
+/**
+ * `"a_b:GSLA"` + `["UCUR","VCUR"]` -> `"a b — UCUR + VCUR"`. The dataset part
+ * uses `getDatasetName`'s name when it gives one.
+ */
+export const formatProductLabel = (
+  product: TileProduct,
+  getDatasetName?: GriddedDatasetNameResolver
+): string => {
   const id = product.id ?? "";
   const separator = id.indexOf(":");
-  const dataset = (separator >= 0 ? id.slice(0, separator) : id).replace(
-    /_/g,
-    " "
-  );
+  const datasetKey = separator >= 0 ? id.slice(0, separator) : id;
+  const dataset = getDatasetName?.(datasetKey) ?? datasetKey.replace(/_/g, " ");
   const variables = Array.isArray(product.variable)
     ? product.variable.join(" + ")
     : (product.variable ?? "");
@@ -276,7 +285,8 @@ export const formatProductLabel = (product: TileProduct): string => {
 
 export const toGriddedRasterProducts = (
   response?: TileProductsResponse,
-  styles: Record<string, GriddedRenderStyle> = GRIDDED_RENDER_STYLE_BY_PRODUCT
+  styles: Record<string, GriddedRenderStyle> = GRIDDED_RENDER_STYLE_BY_PRODUCT,
+  getDatasetName?: GriddedDatasetNameResolver
 ): GriddedRasterProduct[] => {
   const products = response?.products;
   if (products === undefined) return [];
@@ -316,7 +326,7 @@ export const toGriddedRasterProducts = (
 
     result.push({
       id: product.id,
-      label: formatProductLabel(product),
+      label: formatProductLabel(product, getDatasetName),
       variable: Array.isArray(product.variable)
         ? product.variable.join(" + ")
         : nonEmptyString(product.variable),
