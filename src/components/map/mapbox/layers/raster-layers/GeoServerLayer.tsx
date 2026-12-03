@@ -38,6 +38,7 @@ import {
   fetchGeoServerMapFeature,
   fetchGeoServerMapFields,
   fetchGeoServerMapLayers,
+  WithRetryOptions,
 } from "@/app/store/searchReducer";
 import { CardContent, Typography } from "@mui/material";
 import { createRoot, Root } from "react-dom/client";
@@ -655,8 +656,9 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
 
       if (layerName && layerName.trim().length > 0) {
         // We don't pass layername here because we want to get all the fields for all wms links in the collection
-        const wmsLayersRequest: MapFeatureRequest = {
+        const wmsLayersRequest: WithRetryOptions<MapFeatureRequest> = {
           uuid: collection.id,
+          maxRetries: 2,
         };
 
         // Cancel in progress search if exist
@@ -700,7 +702,10 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
                   handleWmsLayerChange(
                     formWmsLayerOptions(layersFromGeoserver)[0].value || ""
                   );
-                } else if (error.statusCode === HttpStatusCode.Unauthorized) {
+                } else if (
+                  error.statusCode === HttpStatusCode.Unauthorized ||
+                  error.statusCode === HttpStatusCode.InternalServerError
+                ) {
                   // If is not allowed likely due to whitelist, we should set the wms not support to block display WMS layer
                   onWMSAvailabilityChange?.(false);
                 } else {

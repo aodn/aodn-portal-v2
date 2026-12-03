@@ -167,6 +167,27 @@ ogcAxiosWithRetry.interceptors.response.use(
 );
 
 /**
+ * Optional per-request override of the ogcAxiosWithRetry retry count. Mix it
+ * into a thunk argument, then use withRetryOptions() to split it from the
+ * request so it is not sent to the backend as a query parameter.
+ */
+type RetryOptions = {
+  maxRetries?: number;
+};
+
+type WithRetryOptions<T> = T & RetryOptions;
+
+const withRetryOptions = <T extends object>({
+  maxRetries,
+  ...request
+}: WithRetryOptions<T>) => ({
+  request: request as Omit<WithRetryOptions<T>, "maxRetries">,
+  // Empty when not set, so the ogcAxiosWithRetry default (retries) applies
+  retryConfig:
+    maxRetries !== undefined ? { "axios-retry": { retries: maxRetries } } : {},
+});
+
+/**
  Define search functions
  */
 const searchResult = async (
@@ -648,15 +669,21 @@ const fetchGeoServerFieldValues = createAsyncThunk<
 // TODO: refactor types and names that also used in fetchGeoServerMapFields
 const fetchGeoServerMapLayers = createAsyncThunk<
   Array<MapLayerResponse>,
-  MapFeatureRequest,
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerMapLayers",
-  (request: MapFeatureRequest, thunkApi: any) => {
+  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapLayerResponse>(
         `/ogc/collections/${request.uuid}/items/wms_layers`,
-        { params: request, timeout: TIMEOUT, signal: thunkApi.signal }
+        {
+          params: request,
+          timeout: TIMEOUT,
+          signal: thunkApi.signal,
+          ...retryConfig,
+        }
       )
       .then((response) => response.data)
       .catch(errorHandling(thunkApi));
@@ -967,6 +994,8 @@ export {
   processCoEstimateSize,
   jsonToOGCCollections,
   ogcAxiosWithRetry,
+  withRetryOptions,
 };
+export type { RetryOptions, WithRetryOptions };
 
 export default searcher.reducer;
