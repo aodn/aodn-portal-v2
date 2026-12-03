@@ -73,7 +73,8 @@ export const useDownloadDialog = (
   // ================== DEPENDENCIES & CONTEXT ==================
   const { uuid } = useParams<{ uuid: string }>();
   const dispatch = useAppDispatch();
-  const { downloadConditions, collection } = useDetailPageContext();
+  const { downloadConditions, collection, downloadService } =
+    useDetailPageContext();
 
   // ================== STATE MANAGEMENT ==================
   const [activeStep, setActiveStep] = useState(0);
@@ -505,6 +506,8 @@ export const useDownloadDialog = (
       start_date: dateRange.start,
       end_date: dateRange.end,
       format: format,
+      // Which download card was used, e.g. "OriginalNetcdfs" or "CloudOptimised"
+      download_service: downloadService,
       ...(subsettingSelectionCount > 0 &&
         Object.keys(bboxes).length > 0 &&
         bboxes),
@@ -516,7 +519,15 @@ export const useDownloadDialog = (
 
     setIsProcessing(true);
     submitJob(emailToSubmit);
-  }, [activeStep, email, handleStepChange, submitJob, isEmailValid, uuid]);
+  }, [
+    activeStep,
+    email,
+    handleStepChange,
+    submitJob,
+    isEmailValid,
+    uuid,
+    downloadService,
+  ]);
 
   // ================== UI HELPERS ==================
   const getProcessStatusText = useCallback((): string => {
