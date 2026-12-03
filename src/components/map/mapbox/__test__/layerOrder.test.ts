@@ -10,6 +10,7 @@ import {
   getFirstDrawLayerId,
   getFirstMenuOverlayLayerId,
   getMenuOverlayBeforeId,
+  getRasterDataLayerBeforeId,
   isMenuOverlayLayerId,
 } from "../layerOrder";
 
@@ -208,6 +209,41 @@ describe("layerOrder", () => {
         layer,
         "static-geojson-m-layer-x"
       );
+    });
+
+    describe("getRasterDataLayerBeforeId", () => {
+      it("prefers the base label over a menu overlay and draw layer", () => {
+        const map = makeMap(
+          [
+            "land",
+            "road-label",
+            "static-geojson-m-layer-x",
+            "gl-draw-polygon-fill.cold",
+          ],
+          specs
+        );
+        expect(getDataLayerBeforeId(map)).toBe("static-geojson-m-layer-x");
+        expect(getRasterDataLayerBeforeId(map)).toBe("road-label");
+      });
+
+      it("prefers the base label even when an overlay sits lower in the style", () => {
+        const map = makeMap(
+          ["land", "static-geojson-m-layer-x", "road-label"],
+          specs
+        );
+        expect(getDataLayerBeforeId(map)).toBe("static-geojson-m-layer-x");
+        expect(getRasterDataLayerBeforeId(map)).toBe("road-label");
+      });
+
+      it("uses the data layer beforeId when there are no base labels", () => {
+        const map = makeMap(
+          ["land", "static-geojson-m-layer-x", "gl-draw-polygon-fill.cold"],
+          specs
+        );
+        expect(getRasterDataLayerBeforeId(map)).toBe(
+          "static-geojson-m-layer-x"
+        );
+      });
     });
 
     it("adds at top when there are no labels, overlays or draw layers", () => {
