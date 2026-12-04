@@ -576,15 +576,21 @@ const fetchParameterVocabsWithStore = createAsyncThunk<
 
 const fetchGeoServerMapFeature = createAsyncThunk<
   MapFeatureResponse,
-  MapFeatureRequest,
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerMapFeature",
-  (request: MapFeatureRequest, thunkApi: any) => {
+  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapFeatureResponse>(
         `/ogc/collections/${request.uuid}/items/wms_map_feature`,
-        { params: request, timeout: TIMEOUT, signal: thunkApi.signal }
+        {
+          params: request,
+          timeout: TIMEOUT,
+          signal: thunkApi.signal,
+          ...retryConfig,
+        }
       )
       .then((response) => response.data)
       .catch(errorHandling(thunkApi));
