@@ -57,7 +57,7 @@ import {
   RetryOptions,
   WithApiOptions,
   withRetryOptions,
-} from "@/services/api/ogcClient";
+} from "@/app/store/ogcClient";
 
 export { DatasetFrequency, DatasetStatus } from "./datasetEnums";
 export type {

@@ -23,7 +23,7 @@ import {
   ogcAxiosWithRetry,
   WithApiOptions,
   withRetryOptions,
-} from "@/services/api/ogcClient";
+} from "@/app/store/ogcClient";
 
 const WFS_DOWNLOAD_TIMEOUT =
   Number(import.meta.env.VITE_WFS_DOWNLOADING_TIMEOUT) || 1200000; // Default 20 minutes timeout for WFS downloads

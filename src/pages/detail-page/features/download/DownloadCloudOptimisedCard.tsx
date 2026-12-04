@@ -23,7 +23,7 @@ import DownloadSubsetting from "./DownloadSubsetting";
 import DownloadSelect from "./DownloadSelect";
 import DownloadSizeWarning, { isDownloadBlocked } from "./DownloadSizeWarning";
 import useEstimateSize from "../../../../hooks/useEstimateSize";
-import { processCoEstimateSize } from "@/services/api/downloadApi";
+import { processCoEstimateSize } from "@/app/store/downloadApi";
 import { getCODatasetOptions } from "@/utils/DatasetOptionUtils";
 import DownloadSourceChip from "./DownloadSourceChip";
 import {
