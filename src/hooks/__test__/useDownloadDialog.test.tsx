@@ -188,6 +188,23 @@ describe("useDownloadDialog per-user download limit", () => {
     expect(result.current.isDownloadBlocked).toBe(false);
   });
 
+  it("does not retry a 429 but still retries transient failures", async () => {
+    rejectWith(429);
+    const { result } = renderHook(() => useDownloadDialog(true, vi.fn()));
+
+    submit(result);
+
+    await waitFor(() => expect(mockProcessDatasetDownload).toHaveBeenCalled());
+    const { retryCondition } = mockProcessDatasetDownload.mock.calls[0][0];
+    const httpError = (status: number) => ({ response: { status } });
+
+    // A 429 is a stable per-user limit, so retrying only delays the message.
+    expect(retryCondition(httpError(429))).toBe(false);
+    expect(retryCondition(httpError(503))).toBe(true);
+    expect(retryCondition({ code: "ECONNABORTED" })).toBe(true);
+    expect(retryCondition(httpError(404))).toBe(false);
+  });
+
   it("still reports plain success when the request is accepted", async () => {
     respondWith(executionResponse());
     const { result } = renderHook(() => useDownloadDialog(true, vi.fn()));
