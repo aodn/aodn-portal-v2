@@ -52,6 +52,14 @@ export interface GriddedRasterProduct {
   pointTemplate?: string;
 }
 
+export interface TilePointValueRequest {
+  // The product's point_url_template, with {datetime}, {lat} and {lon} tokens.
+  pointTemplate: string;
+  datetime: string;
+  lat: number;
+  lon: number;
+}
+
 export interface TilePointVariableValue {
   value: number | null;
   units?: string;

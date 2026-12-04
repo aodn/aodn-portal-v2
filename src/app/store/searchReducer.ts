@@ -65,9 +65,11 @@ import {
 import { Health } from "./systemDefinition";
 import {
   TileManifest,
+  TilePointValueRequest,
   TilePointValueResponse,
   TileProductsResponse,
 } from "./GriddedTileDefinitions";
+import { buildGriddedPointUrl } from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/Common";
 import { DownloadExecutionResponse } from "./DownloadStatusDefinitions";
 import { DatasetStatus } from "./datasetEnums";
 import { DatasetMetadata } from "./DatasetMetadataDefinitions";
@@ -700,20 +702,32 @@ const fetchGriddedTileProducts = createCollectionGetThunk<TileProductsResponse>(
 
 const fetchGriddedTilePointValue = createAsyncThunk<
   TilePointValueResponse,
-  { url: string },
+  WithApiOptions<TilePointValueRequest>,
   { rejectValue: ErrorResponse }
 >(
   "griddedTiles/fetchGriddedTilePointValue",
-  (request: { url: string }, thunkApi: any) =>
-    ogcAxiosWithRetry
-      .get<TilePointValueResponse>(request.url, {
+  (arg: WithApiOptions<TilePointValueRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
+    const url = buildGriddedPointUrl(
+      request.pointTemplate,
+      request.datetime,
+      request.lat,
+      request.lon
+    );
+    if (!url) {
+      return thunkApi.rejectWithValue(
+        createErrorResponse(400, "Missing point template or datetime")
+      );
+    }
+    return ogcAxiosWithRetry
+      .get<TilePointValueResponse>(url, {
         baseURL: "",
         signal: thunkApi.signal,
-        // Interactive click: fail fast rather than back off 10x.
-        "axios-retry": { retries: 1 },
+        ...retryConfig,
       })
       .then((response) => response.data)
-      .catch(errorHandling(thunkApi))
+      .catch(errorHandling(thunkApi));
+  }
 );
 
 const fetchGriddedTileManifest = createAsyncThunk<
