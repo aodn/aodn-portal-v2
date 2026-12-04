@@ -1,6 +1,10 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios, { AxiosError } from "axios";
-import axiosRetry, { isNetworkError, isRetryableError } from "axios-retry";
+import axiosRetry, {
+  IAxiosRetryConfig,
+  isNetworkError,
+  isRetryableError,
+} from "axios-retry";
 import { ParameterState, Vocab } from "./componentParamReducer";
 import {
   SearchControl,
@@ -172,10 +176,7 @@ ogcAxiosWithRetry.interceptors.response.use(
  * into a thunk argument, then use withRetryOptions() to split it from the
  * request so it is not sent to the backend as a query parameter.
  */
-type RetryOptions = {
-  maxRetries?: number;
-  /** Delay in ms before the given retry attempt (1-based). */
-  retryDelay?: (retryCount: number) => number;
+type RetryOptions = IAxiosRetryConfig & {
   /**
    * Statuses to treat as a normal answer instead of an error, so they are
    * not logged as HTTP errors. Defaults to axios (2xx only).
@@ -190,23 +191,20 @@ const isOkOrUnauthorizedOrNotFound = (status: number) =>
   (status >= 200 && status < 300) || status === 401 || status === 404;
 
 const withRetryOptions = <T extends object>({
-  maxRetries,
+  retries,
   retryDelay,
   validateStatus,
   ...request
 }: WithApiOptions<T>) => ({
-  request: request as Omit<
-    WithApiOptions<T>,
-    "maxRetries" | "retryDelay" | "validateStatus"
-  >,
+  request: request as Omit<WithApiOptions<T>, keyof RetryOptions>,
   // Empty when nothing is set, so the ogcAxiosWithRetry defaults apply
   retryConfig: {
-    ...(maxRetries !== undefined || retryDelay !== undefined
+    ...(retries !== undefined || retryDelay !== undefined
       ? {
           "axios-retry": {
-            ...(maxRetries !== undefined && { retries: maxRetries }),
+            ...(retries !== undefined && { retries }),
             ...(retryDelay !== undefined && { retryDelay }),
-          },
+          } as IAxiosRetryConfig,
         }
       : {}),
     ...(validateStatus !== undefined && { validateStatus }),

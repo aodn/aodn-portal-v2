@@ -91,7 +91,7 @@ const checkWfsDownload = createAsyncThunk<
     await dispatch(
       fetchGeoServerDownloadLayers({
         ...request,
-        maxRetries: 0,
+        retries: 0,
         // 401 (not on the allow list) and 404 (no layer) are normal answers
         validateStatus: isOkOrUnauthorizedOrNotFound,
       })

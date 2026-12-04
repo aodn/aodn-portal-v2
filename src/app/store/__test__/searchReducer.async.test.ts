@@ -232,7 +232,7 @@ describe("searchReducer async thunks", () => {
     await store.dispatch(
       fetchGriddedTileProducts({
         uuid: "test-uuid",
-        maxRetries: 2,
+        retries: 2,
         retryDelay: (n) => 1000 * n,
       }) as any
     );
@@ -243,7 +243,7 @@ describe("searchReducer async thunks", () => {
     // No query params — the listing takes none.
     expect(config).not.toHaveProperty("params");
     expect(config?.signal).toBeDefined();
-    // The caller's maxRetries/retryDelay are forwarded to axios-retry, not
+    // The caller's retries/retryDelay are forwarded to axios-retry, not
     // sent as query params.
     expect((config as any)["axios-retry"]).toEqual(
       expect.objectContaining({ retries: 2, retryDelay: expect.any(Function) })

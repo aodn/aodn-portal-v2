@@ -654,14 +654,14 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
         enableGeoServerWhiteList: enableGeoServerWhiteList,
         // A 500 here marks WMS as unavailable, so fail fast instead of using
         // the default 10 retries with exponential back-off
-        maxRetries: 2,
+        retries: 2,
       };
 
       if (layerName && layerName.trim().length > 0) {
         // We don't pass layername here because we want to get all the fields for all wms links in the collection
         const wmsLayersRequest: WithApiOptions<MapFeatureRequest> = {
           uuid: collection.id,
-          maxRetries: 2,
+          retries: 2,
         };
 
         // Cancel in progress search if exist
