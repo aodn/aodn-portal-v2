@@ -360,17 +360,6 @@ const fetchResultAppendStore = createAsyncThunk<
   { rejectValue: ErrorResponse }
 >("search/fetchResultAppendStore", searchResult);
 
-const fetchResultByUuidNoStore = createAsyncThunk<
-  OGCCollection,
-  string,
-  { rejectValue: ErrorResponse }
->("search/fetchResultByUuidNoStore", async (id: string, thunkApi: any) =>
-  ogcAxiosWithRetry
-    .get<OGCCollection>(`/ogc/collections/${id}`)
-    .then((response) => Object.assign(new OGCCollection(), response.data))
-    .catch(errorHandling(thunkApi))
-);
-
 const fetchCollectionStatusesNoStore = createAsyncThunk<
   Record<string, DatasetStatus>,
   string[],
@@ -612,6 +601,15 @@ const createCollectionGetThunk = <Returned, Data = Returned>(
       .then(select)
       .catch(errorHandling(thunkApi));
   });
+
+const fetchResultByUuidNoStore = createCollectionGetThunk<OGCCollection>(
+  "search/fetchResultByUuidNoStore",
+  (uuid) => `/ogc/collections/${uuid}`,
+  {
+    query: false,
+    select: (response) => Object.assign(new OGCCollection(), response.data),
+  }
+);
 
 const fetchDatasetMetadataByUuid = createCollectionGetThunk<DatasetMetadata>(
   "search/fetchDatasetMetadataByUuid",

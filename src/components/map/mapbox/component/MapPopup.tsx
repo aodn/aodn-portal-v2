@@ -68,7 +68,7 @@ const MapPopup: React.FC<MapPopupProps> = memo(
     // TODO: there is bug that map popup is not re-render for the interaction with bookmark button
     const getCollectionData = useCallback(
       async (uuid: string) => {
-        return dispatch(fetchResultByUuidNoStore(uuid))
+        return dispatch(fetchResultByUuidNoStore({ uuid }))
           .unwrap()
           .then((collection: OGCCollection) => collection)
           .catch((error: any) => {

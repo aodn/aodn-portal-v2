@@ -7,14 +7,14 @@ import React, {
   useState,
 } from "react";
 import { Box, Card, CardContent, CardMedia, Typography } from "@mui/material";
-import { OpenType, TabNavigation } from "../../../../hooks/useTabNavigation";
+import { OpenType, TabNavigation } from "@/hooks/useTabNavigation";
 import {
   fontColor,
   fontSize,
   fontWeight,
   padding,
   zIndex,
-} from "../../../../styles/constants";
+} from "@/styles/constants";
 import MapContext from "../MapContext";
 import { useAppDispatch } from "@/app/store/hooks";
 import { fetchResultByUuidNoStore } from "@/app/store/searchReducer";
@@ -95,7 +95,7 @@ const CardPopup: React.FC<CardPopupProps> = ({
 
   const getCollectionData = useCallback(
     async (uuid: string) => {
-      return dispatch(fetchResultByUuidNoStore(uuid))
+      return dispatch(fetchResultByUuidNoStore({ uuid }))
         .unwrap()
         .then((collection: OGCCollection) => collection)
         .catch((error: any) => {

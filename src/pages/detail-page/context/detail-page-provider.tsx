@@ -170,7 +170,7 @@ export const DetailPageProvider: FC<DetailPageProviderProps> = ({
   useEffect(() => {
     if (!uuid) return;
     let cancelled = false;
-    dispatch(fetchResultByUuidNoStore(uuid))
+    dispatch(fetchResultByUuidNoStore({ uuid }))
       .unwrap()
       .then((collection) => {
         if (cancelled) return;
