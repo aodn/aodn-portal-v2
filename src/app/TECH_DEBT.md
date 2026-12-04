@@ -2,10 +2,10 @@
 
 Found during the 2026-07 restructure. Two things worth fixing, one PR:
 
-| #   | Problem                                                              | Fix                                                                        |
-| --- | -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 1   | ~~11 circular import cycles~~ (fixed)                                | Shared types/constants live in leaf files; imports go one way              |
-| 2   | `searchReducer.ts` is 860 lines, mixes axios client + thunks + state | Extract HTTP code into `src/services/api/`, keep only state in the reducer |
+| #   | Problem                                                              | Fix                                                                                                                                                                           |
+| --- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | ~~11 circular import cycles~~ (fixed)                                | Shared types/constants live in leaf files; imports go one way                                                                                                                 |
+| 2   | `searchReducer.ts` is 683 lines, mixes axios client + thunks + state | Extract HTTP code into `src/services/api/`, keep only state in the reducer. Done so far: `ogcClient.ts` (axios client, retry helpers) and `downloadApi.ts` (download thunks). |
 
 ## 1. Circular imports (done)
 

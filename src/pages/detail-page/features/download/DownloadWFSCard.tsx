@@ -32,9 +32,9 @@ import { SelectItem } from "@/components/common/dropdown/CommonSelect";
 import {
   fetchGeoServerDownloadLayers,
   isOkOrUnauthorizedOrNotFound,
-  processWFSEstimateSize,
   WithApiOptions,
 } from "@/app/store/searchReducer";
+import { processWFSEstimateSize } from "@/services/api/downloadApi";
 import AdminScreenContext from "@/components/admin/AdminScreenContext";
 import { sortDatasetOptions } from "@/utils/DatasetOptionUtils";
 import { formatBytes } from "@/utils/Helpers";

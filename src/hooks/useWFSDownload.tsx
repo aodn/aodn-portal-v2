@@ -1,6 +1,6 @@
 import { useCallback, useState, useRef } from "react";
 import { useAppDispatch } from "@/app/store/hooks";
-import { processWFSDownload } from "@/app/store/searchReducer";
+import { processWFSDownload } from "@/services/api/downloadApi";
 import { IDownloadCondition } from "@/pages/detail-page/context/DownloadDefinitions";
 import { consumeSSEStream } from "@/utils/SSEUtils";
 import { getDownloadFileExtension } from "@/utils/DownloadFileNameUtils";
