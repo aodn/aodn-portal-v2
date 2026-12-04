@@ -1,10 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from "axios";
-import axiosRetry, {
-  IAxiosRetryConfig,
-  isNetworkError,
-  isRetryableError,
-} from "axios-retry";
+import axios, { AxiosError, AxiosResponse } from "axios";
 import { ParameterState, Vocab } from "./componentParamReducer";
 import {
   SearchControl,
@@ -35,26 +30,7 @@ import { mergeWithDefaults } from "@/utils/ObjectUtils";
 import { toDatasetStatus } from "@/utils/DatasetStatusUtils";
 import { createFilterString } from "@/utils/StringUtils";
 import { getSearchSessionId } from "@/utils/SearchSession";
-import {
-  CoEstimateRequest,
-  DatasetDownloadRequest,
-  WFSDownloadRequest,
-} from "@/pages/detail-page/context/DownloadDefinitions";
-import {
-  formatUtcDateTime,
-  toAppDayjs,
-  toUtcEndOfDay,
-  toUtcStartOfDay,
-} from "@/utils/DateUtils";
-import {
-  getDateConditionFrom,
-  getFormatFrom,
-  getKeyFrom,
-  getMultiPolygonFrom,
-} from "@/utils/DownloadConditionUtils";
-import { DownloadFileType } from "@/pages/detail-page/features/download/constants";
 import { trackSearchResultParameters } from "@/analytics/searchParamsEvent";
-import { trackHttpRequestError } from "@/analytics/httpRequestErrEvent";
 import {
   MapFeatureRequest,
   MapFeatureResponse,
@@ -74,9 +50,14 @@ import {
   buildGriddedManifestUrl,
   buildGriddedPointUrl,
 } from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/Common";
-import { DownloadExecutionResponse } from "./DownloadStatusDefinitions";
 import { DatasetStatus } from "./datasetEnums";
 import { DatasetMetadata } from "./DatasetMetadataDefinitions";
+import {
+  ogcAxiosWithRetry,
+  RetryOptions,
+  WithApiOptions,
+  withRetryOptions,
+} from "@/services/api/ogcClient";
 
 export { DatasetFrequency, DatasetStatus } from "./datasetEnums";
 export type {
@@ -106,10 +87,6 @@ export const FULL_LIST_PAGE_SIZE = 21;
 
 const DEFAULT_SEARCH_SCORE = import.meta.env.VITE_ELASTIC_RELEVANCE_SCORE;
 const TIMEOUT = 60000;
-const WFS_DOWNLOAD_TIMEOUT =
-  Number(import.meta.env.VITE_WFS_DOWNLOADING_TIMEOUT) || 1200000; // Default 20 minutes timeout for WFS downloads
-const SIZE_ESTIMATE_TIMEOUT =
-  Number(import.meta.env.VITE_WFS_ESTIMATE_TIMEOUT) || 300000; // Default 5 minutes timeout for WFS size estimation
 
 const jsonToOGCCollections = (json: any): OGCCollections => {
   return new OGCCollections(
@@ -130,93 +107,9 @@ const initialState: ObjectValue = {
   parameterVocabsResult: new Array<Vocab>(),
 };
 
-// ---------------------------------------------------------------------
-// 1. Create a **dedicated** axios instance for the OGC endpoint
-//     (you can reuse the default `axios` if you want global retries)
-const ogcAxiosWithRetry = axios.create({
-  baseURL: "/api/v1",
-  timeout: 15_000,
-});
-
-// 2. Attach retry logic
-axiosRetry(ogcAxiosWithRetry, {
-  retries: 10,
-  retryDelay: (retryCount) => {
-    // exponential back-off: start with 1000ms
-    return 1000 * Math.pow(2, retryCount - 1);
-  },
-
-  // -----------------------------------------------------------------
-  // 3. **Which errors should trigger a retry?**
-  // -----------------------------------------------------------------
-  retryCondition: (error) => {
-    // 1. Network / DNS / timeout errors
-    if (isNetworkError(error)) return true;
-
-    // 2. 5xx server errors + a few 4xx that are usually transient
-    if (error.response) {
-      const code = error.response.status;
-      return code >= 500 || [408, 429].includes(code);
-    }
-
-    // 3. Timeout (axios sets `code: 'ECONNABORTED'`)
-    if (error.code === "ECONNABORTED") return true;
-
-    // 4. Any other retryable error flagged by axios-retry
-    return isRetryableError(error);
-  },
-});
-
-// Centralized HTTP error tracking — fires once per final failure
-// (after retries), so every request through this instance is covered.
-ogcAxiosWithRetry.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    trackHttpRequestError(error);
-    return Promise.reject(error);
-  }
-);
-
-/**
- * Optional per-request override of the ogcAxiosWithRetry retry count. Mix it
- * into a thunk argument, then use withRetryOptions() to split it from the
- * request so it is not sent to the backend as a query parameter.
- */
-type RetryOptions = IAxiosRetryConfig &
-  // Statuses to treat as a normal answer instead of an error, so they are
-  // not logged as HTTP errors. Defaults to axios (2xx only).
-  Pick<AxiosRequestConfig, "validateStatus">;
-
-type WithApiOptions<T> = T & RetryOptions;
-
 /** 2xx plus 401 and 404, for endpoints where those are normal answers. */
 const isOkOrUnauthorizedOrNotFound = (status: number) =>
   (status >= 200 && status < 300) || status === 401 || status === 404;
-
-const withRetryOptions = <T extends object>({
-  retries,
-  retryDelay,
-  retryCondition,
-  validateStatus,
-  ...request
-}: WithApiOptions<T>) => ({
-  request: request as Omit<WithApiOptions<T>, keyof RetryOptions>,
-  // Empty when nothing is set, so the ogcAxiosWithRetry defaults apply
-  retryConfig: {
-    ...(retries !== undefined ||
-    retryDelay !== undefined ||
-    retryCondition !== undefined
-      ? {
-          "axios-retry": {
-            ...(retries !== undefined && { retries }),
-            ...(retryDelay !== undefined && { retryDelay }),
-            ...(retryCondition !== undefined && { retryCondition }),
-          } as IAxiosRetryConfig,
-        }
-      : {}),
-    ...(validateStatus !== undefined && { validateStatus }),
-  },
-});
 
 /**
  Define search functions
@@ -386,185 +279,6 @@ const fetchCollectionStatusesNoStore = createAsyncThunk<
       return statuses;
     })
     .catch(errorHandling(thunkApi))
-);
-
-const toIsoDateOrUnspecified = (value: string, endOfDay = false): string =>
-  value === "non-specified"
-    ? value
-    : formatUtcDateTime(
-        endOfDay
-          ? toUtcEndOfDay(toAppDayjs(value))
-          : toUtcStartOfDay(toAppDayjs(value))
-      );
-
-const processDatasetDownload = createAsyncThunk<
-  DownloadExecutionResponse,
-  WithApiOptions<DatasetDownloadRequest>,
-  { rejectValue: ErrorResponse }
->(
-  "download/downloadDataset",
-  async (arg: WithApiOptions<DatasetDownloadRequest>, thunkAPI: any) => {
-    const { request, retryConfig } = withRetryOptions(arg);
-    return ogcAxiosWithRetry
-      .post<DownloadExecutionResponse>(
-        "/ogc/processes/download/execution",
-        request,
-        retryConfig
-      )
-      .then((response) => response.data)
-      .catch(errorHandling(thunkAPI));
-  }
-);
-
-const processWFSDownload = createAsyncThunk<
-  any,
-  WithApiOptions<WFSDownloadRequest>,
-  { rejectValue: ErrorResponse }
->(
-  "download/downloadWFS",
-  async (arg: WithApiOptions<WFSDownloadRequest>, thunkAPI: any) => {
-    try {
-      const { request, retryConfig } = withRetryOptions(arg);
-      // Extract download conditions
-      const dateRange = getDateConditionFrom(request.downloadConditions);
-      const multiPolygon = getMultiPolygonFrom(request.downloadConditions);
-      const format = getFormatFrom(request.downloadConditions);
-
-      const requestBody = {
-        inputs: {
-          uuid: request.uuid,
-          start_date: toIsoDateOrUnspecified(dateRange.start),
-          end_date: toIsoDateOrUnspecified(dateRange.end, true),
-          multi_polygon: multiPolygon,
-          layer_name: request.layerName,
-          output_format: format,
-        },
-        outputs: {},
-        subscriber: {
-          successUri: "",
-          inProgressUri: "",
-          failedUri: "",
-        },
-      };
-
-      return ogcAxiosWithRetry.post(
-        "/ogc/processes/downloadWfs/execution",
-        requestBody,
-        {
-          ...retryConfig,
-          adapter: "fetch", // Use fetch adapter for streaming
-          responseType: "stream",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "text/event-stream",
-            "Cache-Control": "no-cache",
-          },
-          timeout: WFS_DOWNLOAD_TIMEOUT,
-          signal: thunkAPI.signal,
-        }
-      );
-    } catch (error) {
-      errorHandling(thunkAPI);
-    }
-  }
-);
-
-const processWFSEstimateSize = createAsyncThunk<
-  any,
-  WithApiOptions<WFSDownloadRequest>,
-  { rejectValue: ErrorResponse }
->(
-  "download/estimateWFSSize",
-  async (arg: WithApiOptions<WFSDownloadRequest>, thunkAPI: any) => {
-    try {
-      const { request, retryConfig } = withRetryOptions(arg);
-      const dateRange = getDateConditionFrom(request.downloadConditions);
-      const multiPolygon = getMultiPolygonFrom(request.downloadConditions);
-      const format = getFormatFrom(request.downloadConditions);
-
-      const requestBody = {
-        inputs: {
-          uuid: request.uuid,
-          layer_name: request.layerName,
-          start_date: toIsoDateOrUnspecified(dateRange.start),
-          end_date: toIsoDateOrUnspecified(dateRange.end, true),
-          output_format: format,
-          multi_polygon: multiPolygon,
-        },
-      };
-
-      return ogcAxiosWithRetry.post(
-        "/ogc/processes/estimateWfsDownload/execution",
-        requestBody,
-        {
-          ...retryConfig,
-          adapter: "fetch",
-          responseType: "stream",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "text/event-stream",
-            "Cache-Control": "no-cache",
-          },
-          timeout: SIZE_ESTIMATE_TIMEOUT,
-          signal: thunkAPI.signal,
-        }
-      );
-    } catch (error) {
-      errorHandling(thunkAPI);
-    }
-  }
-);
-
-// Estimate the size of a Cloud Optimised (zarr/parquet) download.
-// Mirrors the WFS estimate SSE flow, but hits the CO estimate endpoint and
-// identifies the dataset by `key` (from the KEY condition) instead of a layer.
-const processCoEstimateSize = createAsyncThunk<
-  any,
-  CoEstimateRequest,
-  { rejectValue: ErrorResponse }
->(
-  "download/estimateCoSize",
-  async (request: CoEstimateRequest, thunkAPI: any) => {
-    try {
-      const dateRange = getDateConditionFrom(request.downloadConditions);
-      const multiPolygon = getMultiPolygonFrom(request.downloadConditions);
-      const format = getFormatFrom(request.downloadConditions);
-      const key = getKeyFrom(request.downloadConditions);
-      // Temporary: the estimate endpoint returns no size for Excel, so show
-      // the CSV estimate. The download itself still requests Excel.
-      const estimateFormat =
-        format === DownloadFileType.EXCEL ? DownloadFileType.CSV : format;
-
-      const requestBody = {
-        inputs: {
-          uuid: request.uuid,
-          key,
-          start_date: toIsoDateOrUnspecified(dateRange.start),
-          end_date: toIsoDateOrUnspecified(dateRange.end, true),
-          output_format: estimateFormat,
-          multi_polygon: multiPolygon,
-        },
-      };
-
-      return ogcAxiosWithRetry.post(
-        "/ogc/processes/estimateCOdownload/execution",
-        requestBody,
-        {
-          adapter: "fetch",
-          responseType: "stream",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "text/event-stream",
-            "Cache-Control": "no-cache",
-          },
-          timeout: SIZE_ESTIMATE_TIMEOUT,
-          signal: thunkAPI.signal,
-        }
-      );
-    } catch (error) {
-      errorHandling(thunkAPI);
-    }
-  }
 );
 
 const fetchParameterVocabsWithStore = createAsyncThunk<
@@ -960,10 +674,6 @@ export {
   fetchGriddedTileProducts,
   fetchGriddedTilePointValue,
   fetchGriddedTileManifest,
-  processDatasetDownload,
-  processWFSDownload,
-  processWFSEstimateSize,
-  processCoEstimateSize,
   jsonToOGCCollections,
   ogcAxiosWithRetry,
   withRetryOptions,

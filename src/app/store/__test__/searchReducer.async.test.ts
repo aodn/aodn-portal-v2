@@ -1,12 +1,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { fetchGriddedTileProducts, ogcAxiosWithRetry } from "../searchReducer";
 import {
   processWFSDownload,
   processWFSEstimateSize,
   processCoEstimateSize,
-  fetchGriddedTileProducts,
   processDatasetDownload,
-  ogcAxiosWithRetry,
-} from "../searchReducer";
+} from "@/services/api/downloadApi";
 import {
   WFSDownloadRequest,
   DatasetDownloadRequest,
