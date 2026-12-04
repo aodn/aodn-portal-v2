@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import axios, { AxiosError } from "axios";
+import axios, { AxiosError, AxiosRequestConfig } from "axios";
 import axiosRetry, {
   IAxiosRetryConfig,
   isNetworkError,
@@ -176,13 +176,10 @@ ogcAxiosWithRetry.interceptors.response.use(
  * into a thunk argument, then use withRetryOptions() to split it from the
  * request so it is not sent to the backend as a query parameter.
  */
-type RetryOptions = IAxiosRetryConfig & {
-  /**
-   * Statuses to treat as a normal answer instead of an error, so they are
-   * not logged as HTTP errors. Defaults to axios (2xx only).
-   */
-  validateStatus?: (status: number) => boolean;
-};
+type RetryOptions = IAxiosRetryConfig &
+  // Statuses to treat as a normal answer instead of an error, so they are
+  // not logged as HTTP errors. Defaults to axios (2xx only).
+  Pick<AxiosRequestConfig, "validateStatus">;
 
 type WithApiOptions<T> = T & RetryOptions;
 
