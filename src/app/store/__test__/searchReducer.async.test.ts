@@ -5,7 +5,7 @@ import {
   processWFSEstimateSize,
   processCoEstimateSize,
   processDatasetDownload,
-} from "@/services/api/downloadApi";
+} from "@/app/store/downloadApi";
 import {
   WFSDownloadRequest,
   DatasetDownloadRequest,

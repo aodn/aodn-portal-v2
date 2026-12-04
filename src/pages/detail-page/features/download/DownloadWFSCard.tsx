@@ -34,7 +34,7 @@ import {
   isOkOrUnauthorizedOrNotFound,
   WithApiOptions,
 } from "@/app/store/searchReducer";
-import { processWFSEstimateSize } from "@/services/api/downloadApi";
+import { processWFSEstimateSize } from "@/app/store/downloadApi";
 import AdminScreenContext from "@/components/admin/AdminScreenContext";
 import { sortDatasetOptions } from "@/utils/DatasetOptionUtils";
 import { formatBytes } from "@/utils/Helpers";

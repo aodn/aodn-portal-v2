@@ -17,7 +17,7 @@ vi.mock("@/app/store/hooks", () => ({
   useAppDispatch: () => mockDispatch,
 }));
 
-vi.mock("@/services/api/downloadApi", () => ({
+vi.mock("@/app/store/downloadApi", () => ({
   processDatasetDownload: mockProcessDatasetDownload,
 }));
 
