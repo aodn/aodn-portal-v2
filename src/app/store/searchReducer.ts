@@ -441,12 +441,13 @@ const processDatasetDownload = createAsyncThunk<
 
 const processWFSDownload = createAsyncThunk<
   any,
-  WFSDownloadRequest,
+  WithApiOptions<WFSDownloadRequest>,
   { rejectValue: ErrorResponse }
 >(
   "download/downloadWFS",
-  async (request: WFSDownloadRequest, thunkAPI: any) => {
+  async (arg: WithApiOptions<WFSDownloadRequest>, thunkAPI: any) => {
     try {
+      const { request, retryConfig } = withRetryOptions(arg);
       // Extract download conditions
       const dateRange = getDateConditionFrom(request.downloadConditions);
       const multiPolygon = getMultiPolygonFrom(request.downloadConditions);
@@ -473,6 +474,7 @@ const processWFSDownload = createAsyncThunk<
         "/ogc/processes/downloadWfs/execution",
         requestBody,
         {
+          ...retryConfig,
           adapter: "fetch", // Use fetch adapter for streaming
           responseType: "stream",
           headers: {
@@ -492,12 +494,13 @@ const processWFSDownload = createAsyncThunk<
 
 const processWFSEstimateSize = createAsyncThunk<
   any,
-  WFSDownloadRequest,
+  WithApiOptions<WFSDownloadRequest>,
   { rejectValue: ErrorResponse }
 >(
   "download/estimateWFSSize",
-  async (request: WFSDownloadRequest, thunkAPI: any) => {
+  async (arg: WithApiOptions<WFSDownloadRequest>, thunkAPI: any) => {
     try {
+      const { request, retryConfig } = withRetryOptions(arg);
       const dateRange = getDateConditionFrom(request.downloadConditions);
       const multiPolygon = getMultiPolygonFrom(request.downloadConditions);
       const format = getFormatFrom(request.downloadConditions);
@@ -517,6 +520,7 @@ const processWFSEstimateSize = createAsyncThunk<
         "/ogc/processes/estimateWfsDownload/execution",
         requestBody,
         {
+          ...retryConfig,
           adapter: "fetch",
           responseType: "stream",
           headers: {
