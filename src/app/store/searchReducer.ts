@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import axios, { AxiosError, AxiosRequestConfig } from "axios";
+import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from "axios";
 import axiosRetry, {
   IAxiosRetryConfig,
   isNetworkError,
@@ -624,74 +624,54 @@ const fetchGeoServerMapFeature = createAsyncThunk<
   }
 );
 
-const fetchGeoServerMapFields = createAsyncThunk<
-  Array<GeoserverFieldsResponse>,
-  WithApiOptions<MapFeatureRequest>,
-  { rejectValue: ErrorResponse }
+// Thunk that GETs a per-collection endpoint with the shared retry options.
+// `query: false` skips sending the request as params/timeout (tile products).
+const createCollectionGetThunk = <Returned, Data = Returned>(
+  type: string,
+  path: (uuid: string) => string,
+  {
+    query = true,
+    select = (response) => response.data as unknown as Returned,
+  }: {
+    query?: boolean;
+    select?: (response: AxiosResponse<Data>) => Returned;
+  } = {}
+) =>
+  createAsyncThunk<
+    Returned,
+    WithApiOptions<MapFeatureRequest>,
+    { rejectValue: ErrorResponse }
+  >(type, (arg, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
+    return ogcAxiosWithRetry
+      .get<Data>(path(request.uuid), {
+        ...(query && { params: request, timeout: TIMEOUT }),
+        signal: thunkApi.signal,
+        ...retryConfig,
+      })
+      .then(select)
+      .catch(errorHandling(thunkApi));
+  });
+
+const fetchGeoServerMapFields = createCollectionGetThunk<
+  Array<GeoserverFieldsResponse>
 >(
   "geoserver/fetchGeoServerMapFields",
-  (arg: WithApiOptions<MapFeatureRequest>, thunkApi: any) => {
-    const { request, retryConfig } = withRetryOptions(arg);
-    return ogcAxiosWithRetry
-      .get<MapFeatureResponse>(
-        `/ogc/collections/${request.uuid}/items/wms_fields`,
-        {
-          params: request,
-          timeout: TIMEOUT,
-          signal: thunkApi.signal,
-          ...retryConfig,
-        }
-      )
-      .then((response) => response.data)
-      .catch(errorHandling(thunkApi));
-  }
+  (uuid) => `/ogc/collections/${uuid}/items/wms_fields`
 );
 
-const fetchGeoServerFieldValues = createAsyncThunk<
-  Record<string, Array<object>>,
-  WithApiOptions<MapFeatureRequest>,
-  { rejectValue: ErrorResponse }
+const fetchGeoServerFieldValues = createCollectionGetThunk<
+  Record<string, Array<object>>
 >(
   "geoserver/fetchGeoServerFieldValues",
-  (arg: WithApiOptions<MapFeatureRequest>, thunkApi: any) => {
-    const { request, retryConfig } = withRetryOptions(arg);
-    return ogcAxiosWithRetry
-      .get<MapFeatureResponse>(
-        `/ogc/collections/${request.uuid}/items/wfs_field_value`,
-        {
-          params: request,
-          timeout: TIMEOUT,
-          signal: thunkApi.signal,
-          ...retryConfig,
-        }
-      )
-      .then((response) => response.data)
-      .catch(errorHandling(thunkApi));
-  }
+  (uuid) => `/ogc/collections/${uuid}/items/wfs_field_value`
 );
 
-// TODO: refactor types and names that also used in fetchGeoServerMapFields
-const fetchGeoServerMapLayers = createAsyncThunk<
-  Array<MapLayerResponse>,
-  WithApiOptions<MapFeatureRequest>,
-  { rejectValue: ErrorResponse }
+const fetchGeoServerMapLayers = createCollectionGetThunk<
+  Array<MapLayerResponse>
 >(
   "geoserver/fetchGeoServerMapLayers",
-  (arg: WithApiOptions<MapFeatureRequest>, thunkApi: any) => {
-    const { request, retryConfig } = withRetryOptions(arg);
-    return ogcAxiosWithRetry
-      .get<MapLayerResponse>(
-        `/ogc/collections/${request.uuid}/items/wms_layers`,
-        {
-          params: request,
-          timeout: TIMEOUT,
-          signal: thunkApi.signal,
-          ...retryConfig,
-        }
-      )
-      .then((response) => response.data)
-      .catch(errorHandling(thunkApi));
-  }
+  (uuid) => `/ogc/collections/${uuid}/items/wms_layers`
 );
 
 /**
@@ -704,46 +684,23 @@ const fetchGeoServerMapLayers = createAsyncThunk<
  * Background availability checks skip retries. The detail page uses the
  * shared retry policy.
  */
-const fetchGeoServerDownloadLayers = createAsyncThunk<
-  Array<DownloadLayersResponse>,
-  WithApiOptions<MapFeatureRequest>,
-  { rejectValue: ErrorResponse }
->("geoserver/fetchGeoServerDownloadLayers", (arg, thunkApi) => {
-  const { request, retryConfig } = withRetryOptions(arg);
-  return ogcAxiosWithRetry
-    .get<DownloadLayersResponse[]>(
-      `/ogc/collections/${request.uuid}/items/wfs_layers`,
-      {
-        params: request,
-        timeout: TIMEOUT,
-        signal: thunkApi.signal,
-        ...retryConfig,
-      }
-    )
-    .then((response) =>
+const fetchGeoServerDownloadLayers = createCollectionGetThunk<
+  Array<DownloadLayersResponse>
+>(
+  "geoserver/fetchGeoServerDownloadLayers",
+  (uuid) => `/ogc/collections/${uuid}/items/wfs_layers`,
+  {
+    select: (response) =>
       response.status === 200 && Array.isArray(response.data)
         ? response.data
-        : []
-    )
-    .catch(errorHandling(thunkApi));
-});
-
-const fetchGriddedTileProducts = createAsyncThunk<
-  TileProductsResponse,
-  WithApiOptions<MapFeatureRequest>,
-  { rejectValue: ErrorResponse }
->(
-  "griddedTiles/fetchGriddedTileProducts",
-  (arg: WithApiOptions<MapFeatureRequest>, thunkApi: any) => {
-    const { request, retryConfig } = withRetryOptions(arg);
-    return ogcAxiosWithRetry
-      .get<TileProductsResponse>(
-        `/ogc/ext/tiles/collections/${request.uuid}/products`,
-        { signal: thunkApi.signal, ...retryConfig }
-      )
-      .then((response) => response.data)
-      .catch(errorHandling(thunkApi));
+        : [],
   }
+);
+
+const fetchGriddedTileProducts = createCollectionGetThunk<TileProductsResponse>(
+  "griddedTiles/fetchGriddedTileProducts",
+  (uuid) => `/ogc/ext/tiles/collections/${uuid}/products`,
+  { query: false }
 );
 
 const fetchGriddedTilePointValue = createAsyncThunk<
