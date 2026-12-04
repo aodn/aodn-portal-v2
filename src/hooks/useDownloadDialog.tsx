@@ -8,6 +8,7 @@ import {
   startTransition,
 } from "react";
 import { useParams } from "react-router-dom";
+import { isNetworkError, isRetryableError } from "axios-retry";
 import { useAppDispatch } from "@/app/store/hooks";
 import { DataUsageInformation } from "@/pages/detail-page/features/download/download-dialog/DataUsageForm";
 import { useDetailPageContext } from "@/pages/detail-page/context/detail-page-context";
@@ -379,7 +380,22 @@ export const useDownloadDialog = (
         },
       };
 
-      dispatch(processDatasetDownload(request))
+      dispatch(
+        processDatasetDownload({
+          ...request,
+          // 429 here means this recipient is already at the per-user
+          // concurrency limit - a stable rejection, not transient server
+          // load. The shared instance's default retryCondition treats 429
+          // as retryable (10x exponential back-off, up to ~17 minutes),
+          // which would leave the user staring at a spinner instead of the
+          // "you're at your limit" message.
+          retryCondition: (error) =>
+            error.response?.status !== 429 &&
+            (isNetworkError(error) ||
+              isRetryableError(error) ||
+              error.code === "ECONNABORTED"),
+        })
+      )
         .unwrap()
         .then((response: DownloadExecutionResponse) => {
           const statusCode = response?.status?.message;

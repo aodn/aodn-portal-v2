@@ -190,17 +190,21 @@ const isOkOrUnauthorizedOrNotFound = (status: number) =>
 const withRetryOptions = <T extends object>({
   retries,
   retryDelay,
+  retryCondition,
   validateStatus,
   ...request
 }: WithApiOptions<T>) => ({
   request: request as Omit<WithApiOptions<T>, keyof RetryOptions>,
   // Empty when nothing is set, so the ogcAxiosWithRetry defaults apply
   retryConfig: {
-    ...(retries !== undefined || retryDelay !== undefined
+    ...(retries !== undefined ||
+    retryDelay !== undefined ||
+    retryCondition !== undefined
       ? {
           "axios-retry": {
             ...(retries !== undefined && { retries }),
             ...(retryDelay !== undefined && { retryDelay }),
+            ...(retryCondition !== undefined && { retryCondition }),
           } as IAxiosRetryConfig,
         }
       : {}),
@@ -418,30 +422,17 @@ const fetchDatasetMetadataByUuid = createAsyncThunk<
 
 const processDatasetDownload = createAsyncThunk<
   DownloadExecutionResponse,
-  DatasetDownloadRequest,
+  WithApiOptions<DatasetDownloadRequest>,
   { rejectValue: ErrorResponse }
 >(
   "download/downloadDataset",
-  async (request: DatasetDownloadRequest, thunkAPI: any) => {
+  async (arg: WithApiOptions<DatasetDownloadRequest>, thunkAPI: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .post<DownloadExecutionResponse>(
         "/ogc/processes/download/execution",
         request,
-        {
-          // 429 here means this recipient is already at the per-user
-          // concurrency limit - a stable rejection, not transient server
-          // load. The shared instance's default retryCondition treats 429
-          // as retryable (10x exponential back-off, up to ~17 minutes),
-          // which would leave the user staring at a spinner instead of the
-          // "you're at your limit" message.
-          "axios-retry": {
-            retryCondition: (error) =>
-              error.response?.status !== 429 &&
-              (isNetworkError(error) ||
-                isRetryableError(error) ||
-                error.code === "ECONNABORTED"),
-          },
-        }
+        retryConfig
       )
       .then((response) => response.data)
       .catch(errorHandling(thunkAPI));
