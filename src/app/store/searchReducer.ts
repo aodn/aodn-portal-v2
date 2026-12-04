@@ -174,18 +174,28 @@ ogcAxiosWithRetry.interceptors.response.use(
  */
 type RetryOptions = {
   maxRetries?: number;
+  /** Delay in ms before the given retry attempt (1-based). */
+  retryDelay?: (retryCount: number) => number;
 };
 
 type WithRetryOptions<T> = T & RetryOptions;
 
 const withRetryOptions = <T extends object>({
   maxRetries,
+  retryDelay,
   ...request
 }: WithRetryOptions<T>) => ({
-  request: request as Omit<WithRetryOptions<T>, "maxRetries">,
-  // Empty when not set, so the ogcAxiosWithRetry default (retries) applies
+  request: request as Omit<WithRetryOptions<T>, "maxRetries" | "retryDelay">,
+  // Empty when nothing is set, so the ogcAxiosWithRetry defaults apply
   retryConfig:
-    maxRetries !== undefined ? { "axios-retry": { retries: maxRetries } } : {},
+    maxRetries !== undefined || retryDelay !== undefined
+      ? {
+          "axios-retry": {
+            ...(maxRetries !== undefined && { retries: maxRetries }),
+            ...(retryDelay !== undefined && { retryDelay }),
+          },
+        }
+      : {},
 });
 
 /**
@@ -707,24 +717,20 @@ const fetchGeoServerDownloadLayers = createAsyncThunk<
 
 const fetchGriddedTileProducts = createAsyncThunk<
   TileProductsResponse,
-  { uuid: string },
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "griddedTiles/fetchGriddedTileProducts",
-  (request: { uuid: string }, thunkApi: any) =>
-    ogcAxiosWithRetry
+  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
+    return ogcAxiosWithRetry
       .get<TileProductsResponse>(
         `/ogc/ext/tiles/collections/${request.uuid}/products`,
-        {
-          signal: thunkApi.signal,
-          // This route is the one that depends on DAS being up. The shared
-          // instance retries 10x with exponential back-off, which would keep a
-          // DAS warmup 503 generating background traffic.
-          "axios-retry": { retries: 2, retryDelay: (n: number) => 1000 * n },
-        }
+        { signal: thunkApi.signal, ...retryConfig }
       )
       .then((response) => response.data)
-      .catch(errorHandling(thunkApi))
+      .catch(errorHandling(thunkApi));
+  }
 );
 
 const fetchGriddedTilePointValue = createAsyncThunk<
