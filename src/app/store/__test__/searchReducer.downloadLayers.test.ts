@@ -2,7 +2,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "@/__mocks__/server";
 import { trackCustomEvent } from "@/analytics/customEventTracker";
-import { fetchGeoServerDownloadLayers } from "../searchReducer";
+import {
+  fetchGeoServerDownloadLayers,
+  isOkOrUnauthorizedOrNotFound,
+} from "../searchReducer";
 import store from "../store";
 
 const layers = [{ name: "imos:layer", title: "Layer" }];
@@ -54,9 +57,14 @@ describe("fetchGeoServerDownloadLayers", () => {
       answerWith(() => new HttpResponse(null, { status }));
 
       await expect(
-        fetchLayers({ uuid: "abc", enableGeoServerWhiteList: true }).unwrap()
+        fetchLayers({
+          uuid: "abc",
+          enableGeoServerWhiteList: true,
+          validateStatus: isOkOrUnauthorizedOrNotFound,
+        }).unwrap()
       ).resolves.toEqual([]);
       expect(trackCustomEvent).not.toHaveBeenCalled();
+      expect(requestedUrl?.searchParams.has("validateStatus")).toBe(false);
     }
   );
 

@@ -31,7 +31,9 @@ import { useAppDispatch } from "@/app/store/hooks";
 import { SelectItem } from "@/components/common/dropdown/CommonSelect";
 import {
   fetchGeoServerDownloadLayers,
+  isOkOrUnauthorizedOrNotFound,
   processWFSEstimateSize,
+  WithApiOptions,
 } from "@/app/store/searchReducer";
 import AdminScreenContext from "@/components/admin/AdminScreenContext";
 import { sortDatasetOptions } from "@/utils/DatasetOptionUtils";
@@ -205,9 +207,11 @@ const DownloadWFSCard: FC<DownloadWFSCardProps> = ({
   useEffect(() => {
     if (!uuid) return;
 
-    const wfsLayersRequest: MapFeatureRequest = {
+    const wfsLayersRequest: WithApiOptions<MapFeatureRequest> = {
       uuid,
       enableGeoServerWhiteList: enableGeoServerWhiteList,
+      // 401 (not on the allow list) and 404 (no layer) are normal answers
+      validateStatus: isOkOrUnauthorizedOrNotFound,
     };
 
     let isCancelled = false;

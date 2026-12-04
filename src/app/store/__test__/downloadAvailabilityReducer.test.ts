@@ -5,7 +5,10 @@ import {
   checkWfsDownload,
   isWfsDownloadable,
 } from "../downloadAvailabilityReducer";
-import { fetchGeoServerDownloadLayers } from "../searchReducer";
+import {
+  fetchGeoServerDownloadLayers,
+  isOkOrUnauthorizedOrNotFound,
+} from "../searchReducer";
 import store from "../store";
 
 // Each test has its own id, answers are kept in the store until reload
@@ -110,7 +113,11 @@ describe("downloadAvailabilityReducer", () => {
     // The layer is gone when the detail page checks
     answerWith(404);
     const detailCheck = store.dispatch(
-      fetchGeoServerDownloadLayers({ uuid, enableGeoServerWhiteList: true })
+      fetchGeoServerDownloadLayers({
+        uuid,
+        enableGeoServerWhiteList: true,
+        validateStatus: isOkOrUnauthorizedOrNotFound,
+      })
     );
     expect(isDownloadable(uuid)).toBe(true);
     await detailCheck;

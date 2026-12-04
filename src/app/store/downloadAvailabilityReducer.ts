@@ -5,7 +5,10 @@
  */
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { MapFeatureRequest } from "./GeoserverDefinitions";
-import { fetchGeoServerDownloadLayers } from "./searchReducer";
+import {
+  fetchGeoServerDownloadLayers,
+  isOkOrUnauthorizedOrNotFound,
+} from "./searchReducer";
 
 type WfsCheck =
   | { status: "checking"; requestId: string }
@@ -85,7 +88,14 @@ const checkWfsDownload = createAsyncThunk<
 >(
   "downloadAvailability/checkWfsDownload",
   async (request, { dispatch }) => {
-    await dispatch(fetchGeoServerDownloadLayers({ ...request, maxRetries: 0 }))
+    await dispatch(
+      fetchGeoServerDownloadLayers({
+        ...request,
+        maxRetries: 0,
+        // 401 (not on the allow list) and 404 (no layer) are normal answers
+        validateStatus: isOkOrUnauthorizedOrNotFound,
+      })
+    )
       .unwrap()
       // Already logged by the axios interceptor, and not kept
       .catch(() => {});

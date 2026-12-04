@@ -176,26 +176,41 @@ type RetryOptions = {
   maxRetries?: number;
   /** Delay in ms before the given retry attempt (1-based). */
   retryDelay?: (retryCount: number) => number;
+  /**
+   * Statuses to treat as a normal answer instead of an error, so they are
+   * not logged as HTTP errors. Defaults to axios (2xx only).
+   */
+  validateStatus?: (status: number) => boolean;
 };
 
-type WithRetryOptions<T> = T & RetryOptions;
+type WithApiOptions<T> = T & RetryOptions;
+
+/** 2xx plus 401 and 404, for endpoints where those are normal answers. */
+const isOkOrUnauthorizedOrNotFound = (status: number) =>
+  (status >= 200 && status < 300) || status === 401 || status === 404;
 
 const withRetryOptions = <T extends object>({
   maxRetries,
   retryDelay,
+  validateStatus,
   ...request
-}: WithRetryOptions<T>) => ({
-  request: request as Omit<WithRetryOptions<T>, "maxRetries" | "retryDelay">,
+}: WithApiOptions<T>) => ({
+  request: request as Omit<
+    WithApiOptions<T>,
+    "maxRetries" | "retryDelay" | "validateStatus"
+  >,
   // Empty when nothing is set, so the ogcAxiosWithRetry defaults apply
-  retryConfig:
-    maxRetries !== undefined || retryDelay !== undefined
+  retryConfig: {
+    ...(maxRetries !== undefined || retryDelay !== undefined
       ? {
           "axios-retry": {
             ...(maxRetries !== undefined && { retries: maxRetries }),
             ...(retryDelay !== undefined && { retryDelay }),
           },
         }
-      : {},
+      : {}),
+    ...(validateStatus !== undefined && { validateStatus }),
+  },
 });
 
 /**
@@ -390,11 +405,11 @@ const toIsoDateOrUnspecified = (value: string, endOfDay = false): string =>
 
 const fetchDatasetMetadataByUuid = createAsyncThunk<
   DatasetMetadata,
-  WithRetryOptions<{ uuid: string }>,
+  WithApiOptions<{ uuid: string }>,
   { rejectValue: ErrorResponse }
 >(
   "search/fetchDatasetMetadataByUuid",
-  async (arg: WithRetryOptions<{ uuid: string }>, thunkApi: any) => {
+  async (arg: WithApiOptions<{ uuid: string }>, thunkApi: any) => {
     const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<DatasetMetadata>(
@@ -593,11 +608,11 @@ const fetchParameterVocabsWithStore = createAsyncThunk<
 
 const fetchGeoServerMapFeature = createAsyncThunk<
   MapFeatureResponse,
-  WithRetryOptions<MapFeatureRequest>,
+  WithApiOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerMapFeature",
-  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+  (arg: WithApiOptions<MapFeatureRequest>, thunkApi: any) => {
     const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapFeatureResponse>(
@@ -616,11 +631,11 @@ const fetchGeoServerMapFeature = createAsyncThunk<
 
 const fetchGeoServerMapFields = createAsyncThunk<
   Array<GeoserverFieldsResponse>,
-  WithRetryOptions<MapFeatureRequest>,
+  WithApiOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerMapFields",
-  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+  (arg: WithApiOptions<MapFeatureRequest>, thunkApi: any) => {
     const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapFeatureResponse>(
@@ -639,11 +654,11 @@ const fetchGeoServerMapFields = createAsyncThunk<
 
 const fetchGeoServerFieldValues = createAsyncThunk<
   Record<string, Array<object>>,
-  WithRetryOptions<MapFeatureRequest>,
+  WithApiOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerFieldValues",
-  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+  (arg: WithApiOptions<MapFeatureRequest>, thunkApi: any) => {
     const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapFeatureResponse>(
@@ -663,11 +678,11 @@ const fetchGeoServerFieldValues = createAsyncThunk<
 // TODO: refactor types and names that also used in fetchGeoServerMapFields
 const fetchGeoServerMapLayers = createAsyncThunk<
   Array<MapLayerResponse>,
-  WithRetryOptions<MapFeatureRequest>,
+  WithApiOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerMapLayers",
-  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+  (arg: WithApiOptions<MapFeatureRequest>, thunkApi: any) => {
     const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapLayerResponse>(
@@ -696,7 +711,7 @@ const fetchGeoServerMapLayers = createAsyncThunk<
  */
 const fetchGeoServerDownloadLayers = createAsyncThunk<
   Array<DownloadLayersResponse>,
-  WithRetryOptions<MapFeatureRequest>,
+  WithApiOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >("geoserver/fetchGeoServerDownloadLayers", (arg, thunkApi) => {
   const { request, retryConfig } = withRetryOptions(arg);
@@ -708,10 +723,6 @@ const fetchGeoServerDownloadLayers = createAsyncThunk<
         timeout: TIMEOUT,
         signal: thunkApi.signal,
         ...retryConfig,
-        // 401 (not on the allow list) and 404 (no layer) are normal answers,
-        // do not log them as HTTP errors
-        validateStatus: (status) =>
-          (status >= 200 && status < 300) || status === 401 || status === 404,
       }
     )
     .then((response) =>
@@ -724,11 +735,11 @@ const fetchGeoServerDownloadLayers = createAsyncThunk<
 
 const fetchGriddedTileProducts = createAsyncThunk<
   TileProductsResponse,
-  WithRetryOptions<MapFeatureRequest>,
+  WithApiOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "griddedTiles/fetchGriddedTileProducts",
-  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+  (arg: WithApiOptions<MapFeatureRequest>, thunkApi: any) => {
     const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<TileProductsResponse>(
@@ -1000,6 +1011,7 @@ export {
   fetchGeoServerMapFields,
   fetchGeoServerMapLayers,
   fetchGeoServerDownloadLayers,
+  isOkOrUnauthorizedOrNotFound,
   fetchGeoServerFieldValues,
   fetchSystemHealthNoStore,
   fetchGriddedTileProducts,
@@ -1013,6 +1025,6 @@ export {
   ogcAxiosWithRetry,
   withRetryOptions,
 };
-export type { RetryOptions, WithRetryOptions };
+export type { RetryOptions, WithApiOptions };
 
 export default searcher.reducer;
