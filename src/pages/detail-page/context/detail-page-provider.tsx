@@ -210,7 +210,7 @@ export const DetailPageProvider: FC<DetailPageProviderProps> = ({
   useEffect(() => {
     if (!uuid || !isOriginalNetcdfs) return;
     let cancelled = false;
-    dispatch(fetchDatasetMetadataByUuid(uuid))
+    dispatch(fetchDatasetMetadataByUuid({ uuid }))
       .unwrap()
       .then((metadata) => {
         if (cancelled) return;

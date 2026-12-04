@@ -390,13 +390,20 @@ const toIsoDateOrUnspecified = (value: string, endOfDay = false): string =>
 
 const fetchDatasetMetadataByUuid = createAsyncThunk<
   DatasetMetadata,
-  string,
+  WithRetryOptions<{ uuid: string }>,
   { rejectValue: ErrorResponse }
->("search/fetchDatasetMetadataByUuid", async (id: string, thunkApi: any) =>
-  ogcAxiosWithRetry
-    .get<DatasetMetadata>(`/ogc/collections/${id}/items/dataset_metadata`)
-    .then((response) => response.data)
-    .catch(errorHandling(thunkApi))
+>(
+  "search/fetchDatasetMetadataByUuid",
+  async (arg: WithRetryOptions<{ uuid: string }>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
+    return ogcAxiosWithRetry
+      .get<DatasetMetadata>(
+        `/ogc/collections/${request.uuid}/items/dataset_metadata`,
+        retryConfig
+      )
+      .then((response) => response.data)
+      .catch(errorHandling(thunkApi));
+  }
 );
 
 const processDatasetDownload = createAsyncThunk<
