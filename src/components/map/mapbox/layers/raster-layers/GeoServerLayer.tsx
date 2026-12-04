@@ -38,7 +38,7 @@ import {
   fetchGeoServerMapFeature,
   fetchGeoServerMapFields,
   fetchGeoServerMapLayers,
-  WithRetryOptions,
+  WithApiOptions,
 } from "@/app/store/searchReducer";
 import { CardContent, Typography } from "@mui/material";
 import { createRoot, Root } from "react-dom/client";
@@ -648,20 +648,20 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
       setDiscreteTimeSliderValues?.(undefined);
       const layerName = getWmsLayerNames(collection)?.[0] || "";
 
-      const wmsFieldsRequest: WithRetryOptions<MapFeatureRequest> = {
+      const wmsFieldsRequest: WithApiOptions<MapFeatureRequest> = {
         // We don't pass layername here because we want to get all the fields for all wfs links in the collection
         uuid: collection.id,
         enableGeoServerWhiteList: enableGeoServerWhiteList,
         // A 500 here marks WMS as unavailable, so fail fast instead of using
         // the default 10 retries with exponential back-off
-        maxRetries: 2,
+        retries: 2,
       };
 
       if (layerName && layerName.trim().length > 0) {
         // We don't pass layername here because we want to get all the fields for all wms links in the collection
-        const wmsLayersRequest: WithRetryOptions<MapFeatureRequest> = {
+        const wmsLayersRequest: WithApiOptions<MapFeatureRequest> = {
           uuid: collection.id,
-          maxRetries: 2,
+          retries: 2,
         };
 
         // Cancel in progress search if exist

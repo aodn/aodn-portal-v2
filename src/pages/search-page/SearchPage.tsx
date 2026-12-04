@@ -469,7 +469,7 @@ const SearchPage = () => {
           // If the item exists in items array or is already a temporary item, just expand the item
           dispatch(setExpandedItem(temporaryItemExisting));
         } else {
-          dispatch(fetchResultByUuidNoStore(uuids[0]))
+          dispatch(fetchResultByUuidNoStore({ uuid: uuids[0] }))
             .unwrap()
             .then((res: OGCCollection) => {
               dispatch(setTemporaryItem(res));

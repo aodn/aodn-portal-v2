@@ -11,7 +11,6 @@ import { addRasterDataLayer } from "../../../layerOrder";
 import MapLayerSelect from "../../../component/MapLayerSelect";
 import { TestHelper } from "../../../../../common/test/helper";
 import {
-  buildGriddedPointUrl,
   buildGriddedTileUrl,
   buildPointValueMessageHtml,
   buildPointValuePopupHtml,
@@ -156,8 +155,6 @@ const GriddedRasterLayer: FC<GriddedRasterLayerProps> = ({
       request?.abort();
       const lat = e.lngLat.lat;
       const lon = wrapLongitude(e.lngLat.lng);
-      const url = buildGriddedPointUrl(pointTemplate, selectedDate, lat, lon);
-      if (!url) return;
 
       if (!popup) popup = new Popup(MapDefaultConfig.DEFAULT_POPUP);
       const current = popup;
@@ -167,7 +164,16 @@ const GriddedRasterLayer: FC<GriddedRasterLayerProps> = ({
       if (!current.isOpen()) current.addTo(map);
       const element = current.getElement();
       if (element) element.dataset.testid = playwrightTestIds.DETAIL_MAP_POPUP;
-      const pending = dispatch(fetchGriddedTilePointValue({ url }));
+      const pending = dispatch(
+        fetchGriddedTilePointValue({
+          pointTemplate,
+          datetime: selectedDate,
+          lat,
+          lon,
+          // Interactive click: fail fast rather than back off 10x.
+          retries: 1,
+        })
+      );
       request = pending;
       pending
         .unwrap()

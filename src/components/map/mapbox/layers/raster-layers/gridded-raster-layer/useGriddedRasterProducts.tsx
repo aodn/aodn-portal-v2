@@ -44,7 +44,7 @@ const useGriddedRasterProducts = (
     const request = dispatch(
       fetchGriddedTileProducts({
         uuid,
-        maxRetries: 2,
+        retries: 2,
         retryDelay: (n) => 1000 * n,
       })
     );
