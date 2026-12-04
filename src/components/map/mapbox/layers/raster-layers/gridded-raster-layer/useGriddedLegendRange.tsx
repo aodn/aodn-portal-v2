@@ -7,7 +7,6 @@ import {
 } from "@/app/store/GriddedTileDefinitions";
 import {
   buildGriddedLegendUrl,
-  buildGriddedManifestUrl,
   toCategoricalLabels,
   toFlagMeanings,
   toLegendRange,
@@ -39,7 +38,6 @@ export interface GriddedLegendRange {
 
 interface SettledRange {
   productId: string;
-  url: string;
   range?: GriddedValueRange;
   labels?: string[];
   unit?: string;
@@ -58,10 +56,8 @@ const useGriddedLegendRange = (
   datetime?: string
 ): GriddedLegendRange => {
   const dispatch = useAppDispatch();
-  const manifestUrl = buildGriddedManifestUrl(
-    product?.manifestTemplate,
-    datetime
-  );
+  const manifestTemplate = product?.manifestTemplate;
+  const hasManifest = !!manifestTemplate && !!datetime;
   const productId = product?.id;
   const categorical = product?.categorical;
   const colormap = product?.colormap;
@@ -69,15 +65,22 @@ const useGriddedLegendRange = (
   const [settled, setSettled] = useState<SettledRange | null>(null);
 
   useEffect(() => {
-    if (!manifestUrl || !productId) return;
+    if (!manifestTemplate || !datetime || !productId) return;
 
-    const request = dispatch(fetchGriddedTileManifest({ url: manifestUrl }));
+    const request = dispatch(
+      fetchGriddedTileManifest({
+        manifestTemplate,
+        datetime,
+        // Only feeds legend tick labels; don't hammer DAS during warmup.
+        retries: 1,
+        retryDelay: () => 1000,
+      })
+    );
     request
       .unwrap()
       .then((manifest) =>
         setSettled({
           productId,
-          url: manifestUrl,
           unit: toLegendUnit(manifest),
           ...(categorical
             ? {
@@ -91,11 +94,11 @@ const useGriddedLegendRange = (
         if (e?.name === "AbortError") return;
         console.warn(`Gridded legend range lookup failed for ${productId}`, e);
         // Fall back to a bare bar rather than labels from another date.
-        setSettled({ productId, url: manifestUrl });
+        setSettled({ productId });
       });
 
     return () => request.abort();
-  }, [dispatch, manifestUrl, productId, categorical, colormap]);
+  }, [dispatch, manifestTemplate, datetime, productId, categorical, colormap]);
 
   if (!product) return { range: undefined, ready: false };
   // Same colormap as the tiles, so the bar matches them.
@@ -103,7 +106,7 @@ const useGriddedLegendRange = (
     product.legendTemplate,
     product.colormap
   );
-  if (!manifestUrl) {
+  if (!hasManifest) {
     return { legendUrl, range: product.rescale, ready: true };
   }
 

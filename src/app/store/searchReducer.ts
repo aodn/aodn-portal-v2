@@ -65,11 +65,15 @@ import {
 import { Health } from "./systemDefinition";
 import {
   TileManifest,
+  TileManifestRequest,
   TilePointValueRequest,
   TilePointValueResponse,
   TileProductsResponse,
 } from "./GriddedTileDefinitions";
-import { buildGriddedPointUrl } from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/Common";
+import {
+  buildGriddedManifestUrl,
+  buildGriddedPointUrl,
+} from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/Common";
 import { DownloadExecutionResponse } from "./DownloadStatusDefinitions";
 import { DatasetStatus } from "./datasetEnums";
 import { DatasetMetadata } from "./DatasetMetadataDefinitions";
@@ -404,24 +408,6 @@ const toIsoDateOrUnspecified = (value: string, endOfDay = false): string =>
           : toUtcStartOfDay(toAppDayjs(value))
       );
 
-const fetchDatasetMetadataByUuid = createAsyncThunk<
-  DatasetMetadata,
-  WithApiOptions<{ uuid: string }>,
-  { rejectValue: ErrorResponse }
->(
-  "search/fetchDatasetMetadataByUuid",
-  async (arg: WithApiOptions<{ uuid: string }>, thunkApi: any) => {
-    const { request, retryConfig } = withRetryOptions(arg);
-    return ogcAxiosWithRetry
-      .get<DatasetMetadata>(
-        `/ogc/collections/${request.uuid}/items/dataset_metadata`,
-        retryConfig
-      )
-      .then((response) => response.data)
-      .catch(errorHandling(thunkApi));
-  }
-);
-
 const processDatasetDownload = createAsyncThunk<
   DownloadExecutionResponse,
   WithApiOptions<DatasetDownloadRequest>,
@@ -598,29 +584,6 @@ const fetchParameterVocabsWithStore = createAsyncThunk<
   { rejectValue: ErrorResponse }
 >("search/fetchParameterVocabsWithStore", searchParameterVocabs);
 
-const fetchGeoServerMapFeature = createAsyncThunk<
-  MapFeatureResponse,
-  WithApiOptions<MapFeatureRequest>,
-  { rejectValue: ErrorResponse }
->(
-  "geoserver/fetchGeoServerMapFeature",
-  (arg: WithApiOptions<MapFeatureRequest>, thunkApi: any) => {
-    const { request, retryConfig } = withRetryOptions(arg);
-    return ogcAxiosWithRetry
-      .get<MapFeatureResponse>(
-        `/ogc/collections/${request.uuid}/items/wms_map_feature`,
-        {
-          params: request,
-          timeout: TIMEOUT,
-          signal: thunkApi.signal,
-          ...retryConfig,
-        }
-      )
-      .then((response) => response.data)
-      .catch(errorHandling(thunkApi));
-  }
-);
-
 // Thunk that GETs a per-collection endpoint with the shared retry options.
 // `query: false` skips sending the request as params/timeout (tile products).
 const createCollectionGetThunk = <Returned, Data = Returned>(
@@ -649,6 +612,17 @@ const createCollectionGetThunk = <Returned, Data = Returned>(
       .then(select)
       .catch(errorHandling(thunkApi));
   });
+
+const fetchDatasetMetadataByUuid = createCollectionGetThunk<DatasetMetadata>(
+  "search/fetchDatasetMetadataByUuid",
+  (uuid) => `/ogc/collections/${uuid}/items/dataset_metadata`,
+  { query: false }
+);
+
+const fetchGeoServerMapFeature = createCollectionGetThunk<MapFeatureResponse>(
+  "geoserver/fetchGeoServerMapFeature",
+  (uuid) => `/ogc/collections/${uuid}/items/wms_map_feature`
+);
 
 const fetchGeoServerMapFields = createCollectionGetThunk<
   Array<GeoserverFieldsResponse>
@@ -732,22 +706,32 @@ const fetchGriddedTilePointValue = createAsyncThunk<
 
 const fetchGriddedTileManifest = createAsyncThunk<
   TileManifest,
-  { url: string },
+  WithApiOptions<TileManifestRequest>,
   { rejectValue: ErrorResponse }
 >(
   "griddedTiles/fetchGriddedTileManifest",
-  (request: { url: string }, thunkApi: any) =>
-    ogcAxiosWithRetry
-      .get<TileManifest>(request.url, {
+  (arg: WithApiOptions<TileManifestRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
+    const url = buildGriddedManifestUrl(
+      request.manifestTemplate,
+      request.datetime
+    );
+    if (!url) {
+      return thunkApi.rejectWithValue(
+        createErrorResponse(400, "Missing manifest template or datetime")
+      );
+    }
+    return ogcAxiosWithRetry
+      .get<TileManifest>(url, {
         // The url is the backend's own visual_manifest_url_template, already
         // rooted at /api/v1 — don't prefix the instance baseURL again.
         baseURL: "",
         signal: thunkApi.signal,
-        // Only feeds legend tick labels; don't hammer DAS during warmup.
-        "axios-retry": { retries: 1, retryDelay: () => 1000 },
+        ...retryConfig,
       })
       .then((response) => response.data)
-      .catch(errorHandling(thunkApi))
+      .catch(errorHandling(thunkApi));
+  }
 );
 
 const fetchSystemHealthNoStore = createAsyncThunk<
