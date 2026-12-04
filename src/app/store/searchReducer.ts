@@ -599,15 +599,21 @@ const fetchGeoServerMapFeature = createAsyncThunk<
 
 const fetchGeoServerMapFields = createAsyncThunk<
   Array<GeoserverFieldsResponse>,
-  MapFeatureRequest,
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerMapFields",
-  (request: MapFeatureRequest, thunkApi: any) => {
+  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapFeatureResponse>(
         `/ogc/collections/${request.uuid}/items/wms_fields`,
-        { params: request, timeout: TIMEOUT, signal: thunkApi.signal }
+        {
+          params: request,
+          timeout: TIMEOUT,
+          signal: thunkApi.signal,
+          ...retryConfig,
+        }
       )
       .then((response) => response.data)
       .catch(errorHandling(thunkApi));
@@ -616,15 +622,21 @@ const fetchGeoServerMapFields = createAsyncThunk<
 
 const fetchGeoServerFieldValues = createAsyncThunk<
   Record<string, Array<object>>,
-  MapFeatureRequest,
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerFieldValues",
-  (request: MapFeatureRequest, thunkApi: any) => {
+  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapFeatureResponse>(
         `/ogc/collections/${request.uuid}/items/wfs_field_value`,
-        { params: request, timeout: TIMEOUT, signal: thunkApi.signal }
+        {
+          params: request,
+          timeout: TIMEOUT,
+          signal: thunkApi.signal,
+          ...retryConfig,
+        }
       )
       .then((response) => response.data)
       .catch(errorHandling(thunkApi));
