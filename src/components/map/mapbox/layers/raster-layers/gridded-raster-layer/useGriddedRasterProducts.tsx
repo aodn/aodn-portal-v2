@@ -38,7 +38,16 @@ const useGriddedRasterProducts = (
   useEffect(() => {
     if (!enabled) return;
 
-    const request = dispatch(fetchGriddedTileProducts({ uuid }));
+    // This route depends on DAS being up. The shared instance retries 10x
+    // with exponential back-off, which would keep a DAS warmup 503
+    // generating background traffic, so use fewer retries with a linear delay.
+    const request = dispatch(
+      fetchGriddedTileProducts({
+        uuid,
+        maxRetries: 2,
+        retryDelay: (n) => 1000 * n,
+      })
+    );
 
     request
       .unwrap()

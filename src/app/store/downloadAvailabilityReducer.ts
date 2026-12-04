@@ -85,9 +85,7 @@ const checkWfsDownload = createAsyncThunk<
 >(
   "downloadAvailability/checkWfsDownload",
   async (request, { dispatch }) => {
-    await dispatch(
-      fetchGeoServerDownloadLayers({ ...request, skipRetries: true })
-    )
+    await dispatch(fetchGeoServerDownloadLayers({ ...request, maxRetries: 0 }))
       .unwrap()
       // Already logged by the axios interceptor, and not kept
       .catch(() => {});

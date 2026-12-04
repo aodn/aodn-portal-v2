@@ -230,7 +230,11 @@ describe("searchReducer async thunks", () => {
     });
 
     await store.dispatch(
-      fetchGriddedTileProducts({ uuid: "test-uuid" }) as any
+      fetchGriddedTileProducts({
+        uuid: "test-uuid",
+        maxRetries: 2,
+        retryDelay: (n) => 1000 * n,
+      }) as any
     );
 
     expect(spy).toHaveBeenCalledTimes(1);
@@ -239,10 +243,10 @@ describe("searchReducer async thunks", () => {
     // No query params — the listing takes none.
     expect(config).not.toHaveProperty("params");
     expect(config?.signal).toBeDefined();
-    // The shared instance retries 10x; a DAS warmup 503 must not stay alive for
-    // ~17 minutes per page view.
+    // The caller's maxRetries/retryDelay are forwarded to axios-retry, not
+    // sent as query params.
     expect((config as any)["axios-retry"]).toEqual(
-      expect.objectContaining({ retries: 2 })
+      expect.objectContaining({ retries: 2, retryDelay: expect.any(Function) })
     );
   });
 });

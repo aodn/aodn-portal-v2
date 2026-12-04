@@ -99,7 +99,8 @@ describe("dataset fetch errors and robots", () => {
       );
       render(page());
       await screen.findByText("Dataset");
-      expect(document.title).toBe("Dataset | AODN Portal");
+      // The title is set in an effect, which may run after the text renders
+      await waitFor(() => expect(document.title).toBe("Dataset | AODN Portal"));
       expect(robotsMeta()).toBeNull();
     }
   );
@@ -110,7 +111,9 @@ describe("dataset fetch errors and robots", () => {
     );
     render(page());
     await screen.findByText("Record not found");
-    expect(document.title).toBe("Record not found | AODN Portal");
+    await waitFor(() =>
+      expect(document.title).toBe("Record not found | AODN Portal")
+    );
     expect(robotsMeta()).not.toBeNull();
   });
 
@@ -139,7 +142,9 @@ describe("dataset fetch errors and robots", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Unable to load this dataset at the moment. Please try again later."
     );
-    expect(document.title).toBe("Service unavailable | AODN Portal");
+    await waitFor(() =>
+      expect(document.title).toBe("Service unavailable | AODN Portal")
+    );
     expect(robotsMeta()).toBeNull();
   });
 
@@ -150,7 +155,9 @@ describe("dataset fetch errors and robots", () => {
       render(page());
       await screen.findByRole("alert");
       expect(screen.queryByText("Record not found")).toBeNull();
-      expect(document.title).toBe("Service unavailable | AODN Portal");
+      await waitFor(() =>
+        expect(document.title).toBe("Service unavailable | AODN Portal")
+      );
       expect(robotsMeta()).toBeNull();
     }
   );

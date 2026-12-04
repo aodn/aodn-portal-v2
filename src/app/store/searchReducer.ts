@@ -66,6 +66,7 @@ import {
 } from "./GriddedTileDefinitions";
 import { DownloadExecutionResponse } from "./DownloadStatusDefinitions";
 import { DatasetStatus } from "./datasetEnums";
+import { DatasetMetadata } from "./DatasetMetadataDefinitions";
 
 export { DatasetFrequency, DatasetStatus } from "./datasetEnums";
 export type {
@@ -165,6 +166,37 @@ ogcAxiosWithRetry.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/**
+ * Optional per-request override of the ogcAxiosWithRetry retry count. Mix it
+ * into a thunk argument, then use withRetryOptions() to split it from the
+ * request so it is not sent to the backend as a query parameter.
+ */
+type RetryOptions = {
+  maxRetries?: number;
+  /** Delay in ms before the given retry attempt (1-based). */
+  retryDelay?: (retryCount: number) => number;
+};
+
+type WithRetryOptions<T> = T & RetryOptions;
+
+const withRetryOptions = <T extends object>({
+  maxRetries,
+  retryDelay,
+  ...request
+}: WithRetryOptions<T>) => ({
+  request: request as Omit<WithRetryOptions<T>, "maxRetries" | "retryDelay">,
+  // Empty when nothing is set, so the ogcAxiosWithRetry defaults apply
+  retryConfig:
+    maxRetries !== undefined || retryDelay !== undefined
+      ? {
+          "axios-retry": {
+            ...(maxRetries !== undefined && { retries: maxRetries }),
+            ...(retryDelay !== undefined && { retryDelay }),
+          },
+        }
+      : {},
+});
 
 /**
  Define search functions
@@ -347,19 +379,6 @@ const fetchCollectionStatusesNoStore = createAsyncThunk<
     .catch(errorHandling(thunkApi))
 );
 
-export interface DatasetMetadataItem {
-  uuid: string;
-  dname: string;
-  lat?: Record<string, unknown> | null;
-  lng?: Record<string, unknown> | null;
-  depth?: Record<string, unknown> | null;
-  // "cloud_optimised" or "data_index"
-  type?: string;
-  time?: { min_date: number; max_date: number } | null;
-}
-
-export type DatasetMetadata = Record<string, DatasetMetadataItem>;
-
 const toIsoDateOrUnspecified = (value: string, endOfDay = false): string =>
   value === "non-specified"
     ? value
@@ -371,13 +390,20 @@ const toIsoDateOrUnspecified = (value: string, endOfDay = false): string =>
 
 const fetchDatasetMetadataByUuid = createAsyncThunk<
   DatasetMetadata,
-  string,
+  WithRetryOptions<{ uuid: string }>,
   { rejectValue: ErrorResponse }
->("search/fetchDatasetMetadataByUuid", async (id: string, thunkApi: any) =>
-  ogcAxiosWithRetry
-    .get<DatasetMetadata>(`/ogc/collections/${id}/items/dataset_metadata`)
-    .then((response) => response.data)
-    .catch(errorHandling(thunkApi))
+>(
+  "search/fetchDatasetMetadataByUuid",
+  async (arg: WithRetryOptions<{ uuid: string }>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
+    return ogcAxiosWithRetry
+      .get<DatasetMetadata>(
+        `/ogc/collections/${request.uuid}/items/dataset_metadata`,
+        retryConfig
+      )
+      .then((response) => response.data)
+      .catch(errorHandling(thunkApi));
+  }
 );
 
 const processDatasetDownload = createAsyncThunk<
@@ -565,46 +591,23 @@ const fetchParameterVocabsWithStore = createAsyncThunk<
   { rejectValue: ErrorResponse }
 >("search/fetchParameterVocabsWithStore", searchParameterVocabs);
 
-const searcher = createSlice({
-  name: "search",
-  initialState: initialState,
-  reducers: {},
-  extraReducers(builder) {
-    builder
-      .addCase(fetchResultWithStore.fulfilled, (state, action) => {
-        state.collectionsQueryResult.result = jsonToOGCCollections(
-          // payload must be serializable aka no class method, so we need to defer class creation until here
-          action.payload
-        );
-        state.collectionsQueryResult.query = action.meta.arg;
-      })
-      .addCase(fetchResultAppendStore.fulfilled, (state, action) => {
-        // payload must be serializable aka no class method, so we need to defer class creation until here
-        const new_collections = jsonToOGCCollections(action.payload);
-        // Create a new instance so in case people need to use useState it signal an update
-        const collections = state.collectionsQueryResult.result.clone();
-        collections.merge(new_collections);
-
-        state.collectionsQueryResult.result = collections;
-        state.collectionsQueryResult.query = action.meta.arg;
-      })
-      .addCase(fetchParameterVocabsWithStore.fulfilled, (state, action) => {
-        state.parameterVocabsResult = action.payload;
-      });
-  },
-});
-
 const fetchGeoServerMapFeature = createAsyncThunk<
   MapFeatureResponse,
-  MapFeatureRequest,
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerMapFeature",
-  (request: MapFeatureRequest, thunkApi: any) => {
+  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapFeatureResponse>(
         `/ogc/collections/${request.uuid}/items/wms_map_feature`,
-        { params: request, timeout: TIMEOUT, signal: thunkApi.signal }
+        {
+          params: request,
+          timeout: TIMEOUT,
+          signal: thunkApi.signal,
+          ...retryConfig,
+        }
       )
       .then((response) => response.data)
       .catch(errorHandling(thunkApi));
@@ -613,15 +616,21 @@ const fetchGeoServerMapFeature = createAsyncThunk<
 
 const fetchGeoServerMapFields = createAsyncThunk<
   Array<GeoserverFieldsResponse>,
-  MapFeatureRequest,
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerMapFields",
-  (request: MapFeatureRequest, thunkApi: any) => {
+  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapFeatureResponse>(
         `/ogc/collections/${request.uuid}/items/wms_fields`,
-        { params: request, timeout: TIMEOUT, signal: thunkApi.signal }
+        {
+          params: request,
+          timeout: TIMEOUT,
+          signal: thunkApi.signal,
+          ...retryConfig,
+        }
       )
       .then((response) => response.data)
       .catch(errorHandling(thunkApi));
@@ -630,15 +639,21 @@ const fetchGeoServerMapFields = createAsyncThunk<
 
 const fetchGeoServerFieldValues = createAsyncThunk<
   Record<string, Array<object>>,
-  MapFeatureRequest,
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerFieldValues",
-  (request: MapFeatureRequest, thunkApi: any) => {
+  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapFeatureResponse>(
         `/ogc/collections/${request.uuid}/items/wfs_field_value`,
-        { params: request, timeout: TIMEOUT, signal: thunkApi.signal }
+        {
+          params: request,
+          timeout: TIMEOUT,
+          signal: thunkApi.signal,
+          ...retryConfig,
+        }
       )
       .then((response) => response.data)
       .catch(errorHandling(thunkApi));
@@ -648,15 +663,21 @@ const fetchGeoServerFieldValues = createAsyncThunk<
 // TODO: refactor types and names that also used in fetchGeoServerMapFields
 const fetchGeoServerMapLayers = createAsyncThunk<
   Array<MapLayerResponse>,
-  MapFeatureRequest,
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "geoserver/fetchGeoServerMapLayers",
-  (request: MapFeatureRequest, thunkApi: any) => {
+  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
     return ogcAxiosWithRetry
       .get<MapLayerResponse>(
         `/ogc/collections/${request.uuid}/items/wms_layers`,
-        { params: request, timeout: TIMEOUT, signal: thunkApi.signal }
+        {
+          params: request,
+          timeout: TIMEOUT,
+          signal: thunkApi.signal,
+          ...retryConfig,
+        }
       )
       .then((response) => response.data)
       .catch(errorHandling(thunkApi));
@@ -675,54 +696,48 @@ const fetchGeoServerMapLayers = createAsyncThunk<
  */
 const fetchGeoServerDownloadLayers = createAsyncThunk<
   Array<DownloadLayersResponse>,
-  MapFeatureRequest & { skipRetries?: boolean },
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
->(
-  "geoserver/fetchGeoServerDownloadLayers",
-  ({ skipRetries, ...request }, thunkApi) => {
-    return ogcAxiosWithRetry
-      .get<DownloadLayersResponse[]>(
-        `/ogc/collections/${request.uuid}/items/wfs_layers`,
-        {
-          params: request,
-          timeout: TIMEOUT,
-          signal: thunkApi.signal,
-          ...(skipRetries && { "axios-retry": { retries: 0 } }),
-          // 401 (not on the allow list) and 404 (no layer) are normal answers,
-          // do not log them as HTTP errors
-          validateStatus: (status) =>
-            (status >= 200 && status < 300) || status === 401 || status === 404,
-        }
-      )
-      .then((response) =>
-        response.status === 200 && Array.isArray(response.data)
-          ? response.data
-          : []
-      )
-      .catch(errorHandling(thunkApi));
-  }
-);
+>("geoserver/fetchGeoServerDownloadLayers", (arg, thunkApi) => {
+  const { request, retryConfig } = withRetryOptions(arg);
+  return ogcAxiosWithRetry
+    .get<DownloadLayersResponse[]>(
+      `/ogc/collections/${request.uuid}/items/wfs_layers`,
+      {
+        params: request,
+        timeout: TIMEOUT,
+        signal: thunkApi.signal,
+        ...retryConfig,
+        // 401 (not on the allow list) and 404 (no layer) are normal answers,
+        // do not log them as HTTP errors
+        validateStatus: (status) =>
+          (status >= 200 && status < 300) || status === 401 || status === 404,
+      }
+    )
+    .then((response) =>
+      response.status === 200 && Array.isArray(response.data)
+        ? response.data
+        : []
+    )
+    .catch(errorHandling(thunkApi));
+});
 
 const fetchGriddedTileProducts = createAsyncThunk<
   TileProductsResponse,
-  { uuid: string },
+  WithRetryOptions<MapFeatureRequest>,
   { rejectValue: ErrorResponse }
 >(
   "griddedTiles/fetchGriddedTileProducts",
-  (request: { uuid: string }, thunkApi: any) =>
-    ogcAxiosWithRetry
+  (arg: WithRetryOptions<MapFeatureRequest>, thunkApi: any) => {
+    const { request, retryConfig } = withRetryOptions(arg);
+    return ogcAxiosWithRetry
       .get<TileProductsResponse>(
         `/ogc/ext/tiles/collections/${request.uuid}/products`,
-        {
-          signal: thunkApi.signal,
-          // This route is the one that depends on DAS being up. The shared
-          // instance retries 10x with exponential back-off, which would keep a
-          // DAS warmup 503 generating background traffic.
-          "axios-retry": { retries: 2, retryDelay: (n: number) => 1000 * n },
-        }
+        { signal: thunkApi.signal, ...retryConfig }
       )
       .then((response) => response.data)
-      .catch(errorHandling(thunkApi))
+      .catch(errorHandling(thunkApi));
+  }
 );
 
 const fetchGriddedTilePointValue = createAsyncThunk<
@@ -941,6 +956,35 @@ const createSearchParamFrom = (
   return p;
 };
 
+const searcher = createSlice({
+  name: "search",
+  initialState: initialState,
+  reducers: {},
+  extraReducers(builder) {
+    builder
+      .addCase(fetchResultWithStore.fulfilled, (state, action) => {
+        state.collectionsQueryResult.result = jsonToOGCCollections(
+          // payload must be serializable aka no class method, so we need to defer class creation until here
+          action.payload
+        );
+        state.collectionsQueryResult.query = action.meta.arg;
+      })
+      .addCase(fetchResultAppendStore.fulfilled, (state, action) => {
+        // payload must be serializable aka no class method, so we need to defer class creation until here
+        const new_collections = jsonToOGCCollections(action.payload);
+        // Create a new instance so in case people need to use useState it signal an update
+        const collections = state.collectionsQueryResult.result.clone();
+        collections.merge(new_collections);
+
+        state.collectionsQueryResult.result = collections;
+        state.collectionsQueryResult.query = action.meta.arg;
+      })
+      .addCase(fetchParameterVocabsWithStore.fulfilled, (state, action) => {
+        state.parameterVocabsResult = action.payload;
+      });
+  },
+});
+
 export {
   createSuggesterParamFrom,
   createSearchParamFrom,
@@ -967,6 +1011,8 @@ export {
   processCoEstimateSize,
   jsonToOGCCollections,
   ogcAxiosWithRetry,
+  withRetryOptions,
 };
+export type { RetryOptions, WithRetryOptions };
 
 export default searcher.reducer;

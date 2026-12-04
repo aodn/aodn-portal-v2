@@ -15,11 +15,11 @@ import { useParams } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 import { server } from "@/__mocks__/server";
 import store from "@/app/store/store";
+import { ogcAxiosWithRetry } from "@/app/store/searchReducer";
 import {
   DatasetMetadata,
   DatasetMetadataItem,
-  ogcAxiosWithRetry,
-} from "@/app/store/searchReducer";
+} from "@/app/store/DatasetMetadataDefinitions";
 import { DownloadServiceType } from "@/app/store/datasetEnums";
 import { dateDefault } from "@/components/common/constants";
 import {
