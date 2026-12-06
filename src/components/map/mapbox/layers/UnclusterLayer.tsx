@@ -14,6 +14,7 @@ import { mergeWithDefaults } from "@/utils/ObjectUtils";
 import { generateFeatureCollectionFrom } from "@/utils/GeoJsonUtils";
 import CardPopup from "../component/CardPopup";
 import { addDataLayer } from "../layerOrder";
+import { MapEventEnum } from "../constants";
 
 interface UnclusterLayerConfig {
   unclusterPointColor: string;
@@ -102,10 +103,12 @@ const UnclusterLayer: FC<UnclusterLayerProps> = ({
       map?.on("mouseleave", unclusterLayerId, defaultMouseLeaveEventHandler);
     };
 
-    map?.once("load", createLayers);
-    map?.on("styledata", createLayers);
+    map?.once(MapEventEnum.IDLE, createLayers);
+    map?.on(MapEventEnum.STYLEDATA, createLayers);
 
     return () => {
+      map?.off(MapEventEnum.IDLE, createLayers);
+      map?.off(MapEventEnum.STYLEDATA, createLayers);
       map?.off("mouseenter", unclusterLayerId, defaultMouseEnterEventHandler);
       map?.off("mouseleave", unclusterLayerId, defaultMouseLeaveEventHandler);
 
