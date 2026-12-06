@@ -107,6 +107,7 @@ const UnclusterLayer: FC<UnclusterLayerProps> = ({
     map?.on(MapEventEnum.STYLEDATA, createLayers);
 
     return () => {
+      map?.off(MapEventEnum.IDLE, createLayers);
       map?.off(MapEventEnum.STYLEDATA, createLayers);
       map?.off("mouseenter", unclusterLayerId, defaultMouseEnterEventHandler);
       map?.off("mouseleave", unclusterLayerId, defaultMouseLeaveEventHandler);
