@@ -245,6 +245,7 @@ const ClusterLayer: FC<ClusterLayerProps> = ({
     map?.on(MapEventEnum.STYLEDATA, createLayers);
 
     return () => {
+      map?.off(MapEventEnum.STYLEDATA, createLayers);
       map?.off("mouseenter", clusterLayer, defaultMouseEnterEventHandler);
       map?.off(
         "mouseenter",

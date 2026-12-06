@@ -17,7 +17,7 @@ import SpatialExtents from "../component/SpatialExtents";
 import SpiderDiagram from "../component/SpiderDiagram";
 import { TestHelper } from "../../../common/test/helper";
 import { FeatureCollection, Point } from "geojson";
-import { MapDefaultConfig } from "../constants";
+import { MapDefaultConfig, MapEventEnum } from "../constants";
 import { generateFeatureCollectionFrom } from "@/utils/GeoJsonUtils";
 import { mergeWithDefaults } from "@/utils/ObjectUtils";
 import CardPopup from "../component/CardPopup";
@@ -277,13 +277,14 @@ const HeatmapLayer: FC<HeatmapLayerProps> = ({
       map?.on("mouseleave", clusterLayer, defaultMouseLeaveEventHandler);
     };
 
-    map?.once("idle", createLayers);
+    map?.once(MapEventEnum.IDLE, createLayers);
 
     // When user change the map style, for example change base map, all layer will be removed
     // as per mapbox design, we need to listen to that even and add back the layer
-    map?.on("styledata", createLayers);
+    map?.on(MapEventEnum.STYLEDATA, createLayers);
 
     return () => {
+      map?.off(MapEventEnum.STYLEDATA, createLayers);
       map?.off(
         "mouseenter",
         unClusterPointLayer,
