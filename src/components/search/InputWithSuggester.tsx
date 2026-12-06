@@ -8,7 +8,6 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { useSelector } from "react-redux";
 import {
   Autocomplete,
   AutocompleteInputChangeReason,
@@ -23,7 +22,7 @@ import {
   ParameterState,
   updateSearchText,
 } from "@/app/store/componentParamReducer";
-import store, { getComponentState, RootState } from "@/app/store/store";
+import store, { getComponentState } from "@/app/store/store";
 import {
   createSuggesterParamFrom,
   fetchSuggesterOptions,
@@ -37,7 +36,7 @@ import {
 } from "../../styles/constants";
 import debounce from "lodash/debounce";
 import { sortByRelevance } from "../../utils/Helpers";
-import { useAppDispatch } from "@/app/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/app/store/hooks";
 import {
   DOUBLE_QUOTE_LABEL,
   SEMANTIC_LABEL,
@@ -141,10 +140,7 @@ const InputWithSuggester: FC<InputWithSuggesterProps> = ({
   const [isSearchbarActive, setIsSearchbarActive] = useState(false);
   const [options, setOptions] = useState<OptionType[]>([]);
 
-  // Redux is the "Single Source of Truth" for the final value
-  const searchInput = useSelector(
-    (state: RootState) => state.paramReducer.searchText
-  );
+  const searchInput = useAppSelector((state) => state.paramReducer.searchText);
   // local state tracks what the user is currently typing
   const [inputValue, setInputValue] = useState<string | undefined>(searchInput);
 

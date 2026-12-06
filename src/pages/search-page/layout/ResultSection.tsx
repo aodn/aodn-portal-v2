@@ -1,14 +1,13 @@
 import { FC, useRef } from "react";
-import { useSelector } from "react-redux";
 import { Box, SxProps } from "@mui/material";
-import { CollectionsQueryType } from "@/app/store/searchReducer";
+import { useAppSelector } from "@/app/store/hooks";
 import ResultPanelSimpleFilter, {
   ResultPanelSimpleFilterType,
 } from "../../../components/filter/ResultPanelSimpleFilter";
 import ResultCards, {
   ResultCardsType,
 } from "../../../components/result/ResultCards";
-import { RootState, getSearchQueryResult } from "@/app/store/store";
+import { getSearchQueryResult } from "@/app/store/store";
 import BookmarkListButton, {
   BookmarkListButtonBasicType,
 } from "../../../components/result/BookmarkListButton";
@@ -46,9 +45,7 @@ const ResultSection: FC<ResultSectionProps> = ({
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const { isUnderLaptop, isLaptop } = useBreakpoint();
-  const reduxContents = useSelector<RootState, CollectionsQueryType>(
-    getSearchQueryResult
-  );
+  const reduxContents = useAppSelector(getSearchQueryResult);
 
   // Early return if it is full map view or no reduxContents
   if (showFullMap || !reduxContents) return null;

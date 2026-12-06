@@ -9,6 +9,31 @@ const jsxA11y = require("eslint-plugin-jsx-a11y");
 const prettier = require("eslint-plugin-prettier");
 const prettierConfig = require("eslint-config-prettier");
 
+const restrictedDayjsPaths = [
+  {
+    name: "dayjs",
+    message:
+      'Import dayjs from "@/utils/DayjsUtils" instead, so the shared plugins are always applied.',
+    allowTypeImports: true,
+  },
+];
+
+const restrictedDayjsPatterns = [
+  {
+    group: ["dayjs/plugin/*"],
+    message: "Import dayjs plugins only inside src/utils/DayjsUtils.ts.",
+  },
+];
+
+const restrictedReduxHookPaths = [
+  {
+    name: "react-redux",
+    importNames: ["useDispatch", "useSelector"],
+    message:
+      'Use useAppDispatch / useAppSelector from "@/app/store/hooks" instead of bare react-redux hooks.',
+  },
+];
+
 module.exports = [
   globalIgnores([
     "dist/**",
@@ -93,26 +118,13 @@ module.exports = [
         },
       ],
 
-      // Enforce the configured Day.js wrapper.
+      // Enforce the configured Day.js wrapper and typed Redux hooks.
       "no-restricted-imports": "off", // replaced by the TS version below
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {
-          paths: [
-            {
-              name: "dayjs",
-              message:
-                'Import dayjs from "@/utils/DayjsUtils" instead, so the shared plugins are always applied.',
-              allowTypeImports: true,
-            },
-          ],
-          patterns: [
-            {
-              group: ["dayjs/plugin/*"],
-              message:
-                "Import dayjs plugins only inside src/utils/DayjsUtils.ts.",
-            },
-          ],
+          paths: [...restrictedDayjsPaths, ...restrictedReduxHookPaths],
+          patterns: restrictedDayjsPatterns,
         },
       ],
 
@@ -155,7 +167,24 @@ module.exports = [
   {
     files: ["src/utils/DayjsUtils.ts"],
     rules: {
-      "@typescript-eslint/no-restricted-imports": "off",
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        { paths: restrictedReduxHookPaths },
+      ],
+    },
+  },
+
+  // The typed hook wrapper is the one place that imports bare react-redux hooks.
+  {
+    files: ["src/app/store/hooks.ts"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: restrictedDayjsPaths,
+          patterns: restrictedDayjsPatterns,
+        },
+      ],
     },
   },
 
