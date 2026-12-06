@@ -53,7 +53,9 @@ Page layout: `<Page>.tsx` composes; `layout/` = where things render;
   the global Redux store.
 - Shared types/constants live in leaf modules (`searchTypes.ts`,
   `datasetEnums.ts`, `result/types.ts`, `common/constants.ts`). Imports flow
-  one way.
+  one way. After moving shared code, check cycles with
+  `npx madge --circular --extensions ts,tsx --ts-config tsconfig.json src`
+  (without `--ts-config`, madge skips `@/` imports).
 - Analytics: add the event to `AnalyticsEvent` in
   `src/analytics/analyticsEvents.ts`, then call
   `trackCustomEvent(AnalyticsEvent.X, {...})`. Never call `window.gtag`.
@@ -79,11 +81,6 @@ Page layout: `<Page>.tsx` composes; `layout/` = where things render;
   memoized children, or expensive work. Preserve existing memoization in the
   map and result-list trees (performance-sensitive).
 - List keys: stable domain IDs. Index keys only for truly static lists.
-
-**State**
-
-- Use `useAppDispatch` / `useAppSelector` from `@/app/store/hooks`, never the
-  bare `react-redux` hooks.
 
 **Imports**
 
