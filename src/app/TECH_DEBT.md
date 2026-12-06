@@ -17,19 +17,8 @@ Broken by moving shared types/constants into leaf modules:
 - `common/constants.ts` — `SIMPLE_FILTER_DEFAULT_HEIGHT`
 - bookmark selectors typed against local slice state instead of `store.ts`
 
-Verify with
-`npx madge --circular --extensions ts,tsx --ts-config tsconfig.json src`.
-
-Optional follow-up so cycles cannot come back:
-
-1. Upgrade `eslint-plugin-import` to ^2.32.0
-   (2.29 is silently broken with ESLint 9 — it reports nothing)
-2. Add to eslint settings:
-   `"import/parsers": { "@typescript-eslint/parser": [".ts", ".tsx"] }`
-3. Turn on `"import/no-cycle": "error"`
-
-⚠️ Regenerate `yarn.lock` with yarn 4 (`corepack yarn install`), not the
-system yarn 1 — yarn 1 rewrites the whole lockfile.
+Enforced automatically by `src/app/__test__/noCircularImports.test.ts` (runs in
+`yarn verify` and CI).
 
 ## Maybe later (fine to ignore)
 
