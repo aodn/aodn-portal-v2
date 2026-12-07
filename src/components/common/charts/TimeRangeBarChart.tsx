@@ -124,17 +124,13 @@ const determineXWithBucketsBy = (
   totalDataset.collections.forEach((collection) => {
     const isImosOnly = collection.id ? imosDataSet.has(collection.id) : false;
     const intervals = collection.extent?.temporal?.interval ?? [];
-    // Drop an open-ended [start, null] only when a closed interval already covers
-    // that start (duplicate metadata); keep unrelated open ends.
+    // Drop an open-ended [start, null] only when a closed sibling shares the same
+    // start (duplicate metadata); keep open ends with a distinct start.
     const closed = intervals.filter((i) => i[0] && i[1]);
     const open = intervals.filter((i) => {
       if (!i[0] || i[1]) return false;
       const openStart = dayjs.utc(i[0]).valueOf();
-      return !closed.some((c) => {
-        const cStart = dayjs.utc(c[0]!).valueOf();
-        const cEnd = dayjs.utc(c[1]!).valueOf();
-        return cStart <= openStart && openStart <= cEnd;
-      });
+      return !closed.some((c) => dayjs.utc(c[0]!).valueOf() === openStart);
     });
     const source = [...closed, ...open];
 
@@ -142,7 +138,9 @@ const determineXWithBucketsBy = (
     const overlapped = new Set<number>();
     for (const [startRaw, endRaw] of source) {
       const start = dayjs.utc(startRaw!).valueOf();
+      if (Number.isNaN(start)) continue;
       const end = endRaw ? dayjs.utc(endRaw).valueOf() : defaultEndTime;
+      if (Number.isNaN(end)) continue;
       for (let i = 0; i < buckets.length; i++) {
         if (buckets[i].end < start) continue;
         if (buckets[i].start > end) break;

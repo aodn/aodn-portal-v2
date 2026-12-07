@@ -293,7 +293,7 @@ describe("TimeRangeBarChart", () => {
     expect(buckets[0].imosOnlyCount).toBe(1);
   });
 
-  it("keeps an open-ended range when a closed interval does not cover its start", () => {
+  it("keeps an open-ended range when its start differs from closed siblings", () => {
     const { determineXWithBucketsBy } = getPrivateFunctions();
     const totalDataset = Object.assign(new OGCCollections(), {
       collections: [
@@ -304,6 +304,79 @@ describe("TimeRangeBarChart", () => {
               interval: [
                 ["2010-01-01T00:00:00.000Z", null],
                 ["1960-01-01T00:00:00.000Z", "1965-01-01T00:00:00.000Z"],
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const { buckets } = determineXWithBucketsBy(
+      dayjs.utc("2026-04-01"),
+      dayjs.utc("2026-04-01"),
+      [],
+      totalDataset,
+      DividedBy.day
+    );
+
+    expect(buckets).toHaveLength(1);
+    expect(buckets[0].total).toBe(1);
+  });
+
+  it("keeps an open-ended range whose start is only inside a closed range", () => {
+    const { determineXWithBucketsBy } = getPrivateFunctions();
+    const totalDataset = Object.assign(new OGCCollections(), {
+      collections: [
+        {
+          id: "overlap-distinct-starts",
+          extent: {
+            temporal: {
+              interval: [
+                ["2000-01-01T00:00:00.000Z", "2015-01-01T00:00:00.000Z"],
+                ["2010-01-01T00:00:00.000Z", null],
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const { buckets } = determineXWithBucketsBy(
+      dayjs.utc("2026-04-01"),
+      dayjs.utc("2026-04-01"),
+      [],
+      totalDataset,
+      DividedBy.day
+    );
+
+    expect(buckets).toHaveLength(1);
+    expect(buckets[0].total).toBe(1);
+  });
+
+  it("skips intervals with malformed start or end dates", () => {
+    const { determineXWithBucketsBy } = getPrivateFunctions();
+    const totalDataset = Object.assign(new OGCCollections(), {
+      collections: [
+        {
+          id: "bad-start",
+          extent: {
+            temporal: {
+              interval: [["not-a-date", "2026-04-02T00:00:00.000Z"]],
+            },
+          },
+        },
+        {
+          id: "bad-end",
+          extent: {
+            temporal: {
+              interval: [["2026-04-01T00:00:00.000Z", "also-not-a-date"]],
+            },
+          },
+        },
+        {
+          id: "good",
+          extent: {
+            temporal: {
+              interval: [
+                ["2026-04-01T00:00:00.000Z", "2026-04-02T00:00:00.000Z"],
               ],
             },
           },
