@@ -1,27 +1,45 @@
-import * as DOMPurify from "dompurify";
+import createDOMPurify from "dompurify";
+
+/**
+ * DOMPurify's ESM default is a factory that auto-binds when `window` exists
+ * (browser / Vitest jsdom). Under Node (vite-node SEO) there is no window, so
+ * the export has no `addHook`/`sanitize` until given a root — guard the hook.
+ */
+type PurifyApi = {
+  sanitize: (dirty: string) => string;
+  addHook?: (
+    entryPoint: string,
+    hookFunction: (currentNode: Element) => void
+  ) => void;
+};
+
+const DOMPurify = createDOMPurify as unknown as PurifyApi;
 
 /**
  * Every link in the sanitized html opens in a new tab
  */
-DOMPurify.default.addHook("afterSanitizeAttributes", (node) => {
+DOMPurify.addHook?.("afterSanitizeAttributes", (node) => {
   if (node.tagName === "A") {
     node.setAttribute("target", "_blank");
     node.setAttribute("rel", "noopener noreferrer");
   }
 });
 
+const sanitize = (dirty: string): string =>
+  typeof DOMPurify.sanitize === "function" ? DOMPurify.sanitize(dirty) : dirty;
+
 class InnerHtmlBuilder {
   private html: string = "";
   constructor() {}
 
   public addTitle(title: string): InnerHtmlBuilder {
-    const sanitizedTitle = DOMPurify.default.sanitize(title);
+    const sanitizedTitle = sanitize(title);
     this.html = `<b>${sanitizedTitle}</b>` + "<br>" + this.html;
     return this;
   }
 
   public addText(text: string): InnerHtmlBuilder {
-    const sanitizedText = DOMPurify.default.sanitize(text) + "<br>";
+    const sanitizedText = sanitize(text) + "<br>";
     this.html += sanitizedText;
     return this;
   }
@@ -37,9 +55,9 @@ class InnerHtmlBuilder {
     startValue: string,
     endValue: string
   ): InnerHtmlBuilder {
-    const sanitizedTitle = DOMPurify.default.sanitize(title);
-    const sanitizedStartValue = DOMPurify.default.sanitize(startValue);
-    const sanitizedEndValue = DOMPurify.default.sanitize(endValue);
+    const sanitizedTitle = sanitize(title);
+    const sanitizedStartValue = sanitize(startValue);
+    const sanitizedEndValue = sanitize(endValue);
     this.html += `${sanitizedTitle}: ${sanitizedStartValue} to ${sanitizedEndValue}<br>`;
     return this;
   }
