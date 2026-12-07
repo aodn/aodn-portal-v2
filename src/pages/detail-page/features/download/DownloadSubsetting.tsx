@@ -1,4 +1,4 @@
-import { FC, startTransition, useEffect, useMemo, useState } from "react";
+import { FC, useEffect, useMemo, useState } from "react";
 import {
   AccordionDetails,
   AccordionSummary,
@@ -75,7 +75,7 @@ const DownloadSubsetting: FC<DownloadSubsettingProps> = ({
   }, [downloadConditions, supportCtx]);
 
   useEffect(() => {
-    startTransition(() => setAccordionExpanded(subsettingSelectionCount > 0));
+    setAccordionExpanded(subsettingSelectionCount > 0);
   }, [subsettingSelectionCount]);
 
   let infoText = DEFAULT_INFO_TEXT;

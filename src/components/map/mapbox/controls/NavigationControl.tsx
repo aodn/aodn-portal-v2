@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, startTransition } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Popper } from "@mui/material";
 import MapContext from "../MapContext";
 import { MenuHintBubble } from "./menu/MenuHintTooltip";
@@ -221,20 +221,18 @@ const NavigationControl = ({
   useEffect(() => {
     if (map !== null) {
       // We do not need to destruct the control, it will be call automatically by map
-      startTransition(() => {
-        setControl((prev: StyledNavigationControl | undefined) => {
-          if (!prev) {
-            const n = new StyledNavigationControl({
-              showCompass: showCompass,
-              showZoom: showZoom,
-              visualizePitch: visualizePitch,
-            });
+      setControl((prev: StyledNavigationControl | undefined) => {
+        if (!prev) {
+          const n = new StyledNavigationControl({
+            showCompass: showCompass,
+            showZoom: showZoom,
+            visualizePitch: visualizePitch,
+          });
 
-            map?.addControl(n, "top-left");
-            return n;
-          }
-          return prev;
-        });
+          map?.addControl(n, "top-left");
+          return n;
+        }
+        return prev;
       });
     }
   }, [map, showCompass, showZoom, visualizePitch]);

@@ -5,7 +5,6 @@ import {
   useEffect,
   useMemo,
   FormEvent,
-  startTransition,
 } from "react";
 import { useParams } from "react-router-dom";
 import { isNetworkError, isRetryableError } from "axios-retry";
@@ -153,46 +152,44 @@ export const useDownloadDialog = (
   useEffect(() => {
     if (!isOpen) return;
 
-    startTransition(() => {
-      // Reset all state when dialog opens
-      setActiveStep(0);
-      setProcessingStatus("");
-      setErrorToastMessage("");
-      setIsSuccess(false);
-      setCreatedJobID(undefined);
-      setIsProcessing(false);
+    // Reset all state when dialog opens
+    setActiveStep(0);
+    setProcessingStatus("");
+    setErrorToastMessage("");
+    setIsSuccess(false);
+    setCreatedJobID(undefined);
+    setIsProcessing(false);
 
-      // Load saved data from localStorage
-      try {
-        const savedEmail = localStorage.getItem("download_dialog_email") || "";
-        const savedDataUsageString = localStorage.getItem(
-          "download_dialog_dataUsage"
-        );
+    // Load saved data from localStorage
+    try {
+      const savedEmail = localStorage.getItem("download_dialog_email") || "";
+      const savedDataUsageString = localStorage.getItem(
+        "download_dialog_dataUsage"
+      );
 
-        setEmail(savedEmail);
+      setEmail(savedEmail);
 
-        if (savedDataUsageString) {
-          try {
-            const savedDataUsage = JSON.parse(savedDataUsageString);
-            setDataUsage(savedDataUsage);
-          } catch {
-            setDataUsage({
-              purposes: [],
-              sectors: [],
-              allow_contact: null,
-            });
-          }
-        } else {
+      if (savedDataUsageString) {
+        try {
+          const savedDataUsage = JSON.parse(savedDataUsageString);
+          setDataUsage(savedDataUsage);
+        } catch {
           setDataUsage({
             purposes: [],
             sectors: [],
             allow_contact: null,
           });
         }
-      } catch (error) {
-        console.warn("Error loading saved data:", error);
+      } else {
+        setDataUsage({
+          purposes: [],
+          sectors: [],
+          allow_contact: null,
+        });
       }
-    });
+    } catch (error) {
+      console.warn("Error loading saved data:", error);
+    }
   }, [isOpen]); // Only depend on isOpen
 
   // ================== SYNC LATEST VALUES ==================

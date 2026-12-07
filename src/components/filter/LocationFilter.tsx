@@ -1,7 +1,6 @@
 import React, {
   FC,
   SyntheticEvent,
-  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -600,31 +599,29 @@ const LocationFilter: FC<LocationFilterProps> = () => {
   ]);
 
   useEffect(() => {
-    startTransition(() => {
-      // Sync static areas
-      const staticAreas = componentParam.staticAreas || [];
-      const parks = new Set<string>();
-      const ecoregions = new Set<string>();
-      const coralAtlas = new Set<string>();
+    // Sync static areas
+    const staticAreas = componentParam.staticAreas || [];
+    const parks = new Set<string>();
+    const ecoregions = new Set<string>();
+    const coralAtlas = new Set<string>();
 
-      staticAreas.forEach((area) => {
-        if (area.boundaryName === BoundaryName.AUSTRALIAN_MARINE_PARKS) {
-          parks.add("" + area.value);
-        } else if (area.boundaryName === BoundaryName.MEOW) {
-          ecoregions.add("" + area.value);
-        } else if (area.boundaryName === BoundaryName.CORAL_ATLAS) {
-          coralAtlas.add("" + area.value);
-        }
-      });
-
-      setSelectedMarineParkValues(parks);
-      setSelectedMarineEcoregionValues(ecoregions);
-      setSelectedAllenCoralAtlasValues(coralAtlas);
-
-      // Sync drawn features
-      const drawn = componentParam.polygon?.properties?.drawFeatures || [];
-      setDrawFeatures(drawn);
+    staticAreas.forEach((area) => {
+      if (area.boundaryName === BoundaryName.AUSTRALIAN_MARINE_PARKS) {
+        parks.add("" + area.value);
+      } else if (area.boundaryName === BoundaryName.MEOW) {
+        ecoregions.add("" + area.value);
+      } else if (area.boundaryName === BoundaryName.CORAL_ATLAS) {
+        coralAtlas.add("" + area.value);
+      }
     });
+
+    setSelectedMarineParkValues(parks);
+    setSelectedMarineEcoregionValues(ecoregions);
+    setSelectedAllenCoralAtlasValues(coralAtlas);
+
+    // Sync drawn features
+    const drawn = componentParam.polygon?.properties?.drawFeatures || [];
+    setDrawFeatures(drawn);
   }, [componentParam.staticAreas, componentParam.polygon]);
 
   if (marineParkOptions.length === 0) {

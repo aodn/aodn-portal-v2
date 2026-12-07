@@ -1,11 +1,4 @@
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useState,
-  useMemo,
-  startTransition,
-} from "react";
+import React, { memo, useCallback, useEffect, useState, useMemo } from "react";
 import type {
   LngLatBounds,
   Map as MapboxMap,
@@ -401,7 +394,7 @@ const ReactMap = memo(
       containerRef?.isConnected,
     ]);
 
-    useEffect(() => startTransition(() => setLoading(progress)), [progress]);
+    useEffect(() => setLoading(progress), [progress]);
 
     // Only render if map is initialized and container is still connected
     if (!map || !containerRef?.isConnected) {

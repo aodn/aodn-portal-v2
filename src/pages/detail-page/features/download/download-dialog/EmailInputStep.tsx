@@ -5,7 +5,6 @@ import React, {
   useCallback,
   useState,
   useEffect,
-  startTransition,
 } from "react";
 import {
   Box,
@@ -100,7 +99,7 @@ const EmailInputStep: React.FC<EmailInputStepProps> = ({
   const [localEmail, setLocalEmail] = useState(email);
 
   useEffect(() => {
-    startTransition(() => setLocalEmail(email));
+    setLocalEmail(email);
   }, [email]);
 
   const emailHasValue = localEmail.trim().length > 0;

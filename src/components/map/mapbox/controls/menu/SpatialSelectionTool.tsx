@@ -1,5 +1,4 @@
 import React, {
-  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -243,9 +242,7 @@ const SpatialSelectionTool: React.FC<SpatialSelectionToolProps> = ({
       }
     }
 
-    startTransition(() => {
-      syncMapFeaturesToContext(mapDraw);
-    });
+    syncMapFeaturesToContext(mapDraw);
   }, [mapDraw, hasFeatures, syncMapFeaturesToContext]);
 
   // MapboxDraw only wires Delete/Backspace when controls.trash is true.
@@ -455,7 +452,7 @@ const SpatialSelectionTool: React.FC<SpatialSelectionToolProps> = ({
     features.filter(isValidSelectionFeature).forEach((f) => mapDraw.add(f));
 
     // Recreate conditions with new onRemove callback referencing new feature id
-    startTransition(() => syncMapFeaturesToContext(mapDraw));
+    syncMapFeaturesToContext(mapDraw);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawnGeometryHash, map, mapDraw]);
 

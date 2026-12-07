@@ -1,7 +1,7 @@
 import { IControl, Map } from "mapbox-gl";
 import { createRoot, Root } from "react-dom/client";
 import MapContext from "../MapContext";
-import React, { startTransition, useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { IconButton } from "@mui/material";
 import { borderRadius } from "../../../../styles/constants";
 import { FullscreenIcon } from "../../../../assets/icons/map/fullscreen";
@@ -136,18 +136,16 @@ const ToggleControl = ({
   useEffect(() => {
     if (map === null) return;
     // Only create once
-    startTransition(() => {
-      setControl((prev) => {
-        if (!prev) {
-          const n = new ToggleControlClass({
-            showFullMap: showFullMap,
-            onToggleClicked: onToggleClicked,
-          });
-          map?.addControl(n, "top-left");
-          return n;
-        }
-        return prev;
-      });
+    setControl((prev) => {
+      if (!prev) {
+        const n = new ToggleControlClass({
+          showFullMap: showFullMap,
+          onToggleClicked: onToggleClicked,
+        });
+        map?.addControl(n, "top-left");
+        return n;
+      }
+      return prev;
     });
   }, [map, showFullMap, onToggleClicked]);
 

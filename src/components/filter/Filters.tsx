@@ -1,4 +1,4 @@
-import { FC, startTransition, useEffect, useState } from "react";
+import { FC, useEffect, useState } from "react";
 import { alpha, Box, SxProps } from "@mui/material";
 import { useAppSelector } from "@/app/store/hooks";
 import TabsPanelContainer, { Tab } from "../common/tab/TabsPanelContainer";
@@ -93,48 +93,46 @@ const FiltersFC: FC<FiltersProps> = ({ sx }) => {
   ];
 
   useEffect(() => {
-    startTransition(() => {
-      if (parameterVocabs) {
-        setFilters((prevFilters) => ({
-          ...prevFilters,
-          parameterVocabs,
-        }));
-      }
-      if (platform) {
-        setFilters((prevFilters) => ({
-          ...prevFilters,
-          platform,
-        }));
-      }
-      if (updateFreq) {
-        setFilters((prevFilters) => ({
-          ...prevFilters,
-          dataDeliveryFrequency: [updateFreq],
-        }));
-      }
-      if (datasetGroup) {
-        setFilters((prevFilters) => ({
-          ...prevFilters,
-          organisation: [datasetGroup],
-        }));
-      }
-      if (hasCOData) {
-        setFilters((prevFilters) => ({
-          ...prevFilters,
-          dataIndexedType: [IndexDataType.CLOUD],
-        }));
-      }
+    if (parameterVocabs) {
       setFilters((prevFilters) => ({
         ...prevFilters,
-        excludeDocument: excludeDocument ? ["Yes"] : undefined,
+        parameterVocabs,
       }));
-      if (datasetStatus) {
-        setFilters((prevFilters) => ({
-          ...prevFilters,
-          dataStatus: [datasetStatus],
-        }));
-      }
-    });
+    }
+    if (platform) {
+      setFilters((prevFilters) => ({
+        ...prevFilters,
+        platform,
+      }));
+    }
+    if (updateFreq) {
+      setFilters((prevFilters) => ({
+        ...prevFilters,
+        dataDeliveryFrequency: [updateFreq],
+      }));
+    }
+    if (datasetGroup) {
+      setFilters((prevFilters) => ({
+        ...prevFilters,
+        organisation: [datasetGroup],
+      }));
+    }
+    if (hasCOData) {
+      setFilters((prevFilters) => ({
+        ...prevFilters,
+        dataIndexedType: [IndexDataType.CLOUD],
+      }));
+    }
+    setFilters((prevFilters) => ({
+      ...prevFilters,
+      excludeDocument: excludeDocument ? ["Yes"] : undefined,
+    }));
+    if (datasetStatus) {
+      setFilters((prevFilters) => ({
+        ...prevFilters,
+        dataStatus: [datasetStatus],
+      }));
+    }
   }, [
     hasCOData,
     datasetGroup,

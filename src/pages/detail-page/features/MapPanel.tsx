@@ -1,11 +1,4 @@
-import React, {
-  FC,
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Box, useTheme } from "@mui/material";
 import { borderRadius, padding } from "@/styles/constants";
 import { useDetailPageContext } from "../context/detail-page-context";
@@ -364,20 +357,18 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
   ]);
 
   useEffect(() => {
-    startTransition(() => {
-      setMapLayerConfig(
-        buildMapLayerConfig(
-          collection,
-          isWMSAvailable,
-          hasSpatialExtent,
-          isSupportPMTiles,
-          lastSelectedMapLayer,
-          hasGriddedProducts,
-          isGriddedProductsLoading,
-          isPMTilesLoading
-        )
-      );
-    });
+    setMapLayerConfig(
+      buildMapLayerConfig(
+        collection,
+        isWMSAvailable,
+        hasSpatialExtent,
+        isSupportPMTiles,
+        lastSelectedMapLayer,
+        hasGriddedProducts,
+        isGriddedProductsLoading,
+        isPMTilesLoading
+      )
+    );
   }, [
     collection,
     isWMSAvailable,
@@ -488,16 +479,14 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
 
   // Snap the single-time thumb onto a real mark once discrete times load.
   useEffect(() => {
-    startTransition(() => {
-      if (!discreteTimeSliderValues || !selectedWmsLayer) return;
-      const times = discreteTimeSliderValues.get(selectedWmsLayer);
-      if (!times?.length) return;
-      if (!times.includes(datePointValue)) {
-        // GeoServerLayer sorts `times`, so the last one is the newest date.
-        // The slider falls back to the same date.
-        setDatePointValue(times[times.length - 1]);
-      }
-    });
+    if (!discreteTimeSliderValues || !selectedWmsLayer) return;
+    const times = discreteTimeSliderValues.get(selectedWmsLayer);
+    if (!times?.length) return;
+    if (!times.includes(datePointValue)) {
+      // GeoServerLayer sorts `times`, so the last one is the newest date.
+      // The slider falls back to the same date.
+      setDatePointValue(times[times.length - 1]);
+    }
   }, [datePointValue, discreteTimeSliderValues, selectedWmsLayer]);
 
   const geoServerLayerConfig = useMemo(() => {

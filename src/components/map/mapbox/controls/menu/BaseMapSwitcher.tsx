@@ -3,7 +3,6 @@ import React, {
   useRef,
   useState,
   useCallback,
-  startTransition,
   MouseEvent,
 } from "react";
 import MenuHintTooltip from "./MenuHintTooltip";
@@ -126,7 +125,7 @@ const BaseMapSwitcher: React.FC<BaseMapSwitcherProps> = ({
 
     const handleMapEvent = () => setAnchorEl(null);
     // Make state update inside useEffect()
-    startTransition(() => updateCurrentStyle(getInitialStyle(baseMap).id));
+    updateCurrentStyle(getInitialStyle(baseMap).id);
 
     eventEmitter.on(EVENT_MENU.CLICKED, handleEvent);
     eventEmitter.on(EVENT_MAP.CLICKED, handleMapEvent);
