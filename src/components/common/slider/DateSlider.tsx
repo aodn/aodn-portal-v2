@@ -1,10 +1,4 @@
-import React, {
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Grid, Stack, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import {
@@ -153,17 +147,15 @@ const DateSliderPoint: React.FC<DateSliderPointProps> = ({
 
   // valid_points often arrive after mount; keep the thumb on a real mark.
   useEffect(() => {
-    startTransition(() => {
-      if (sorted_marks.length === 0) {
-        setPickedStamp(undefined);
-        return;
-      }
-      setPickedStamp((current) =>
-        current !== undefined && includesMark(markValues, current)
-          ? current
-          : sorted_marks[sorted_marks.length - 1].value
-      );
-    });
+    if (sorted_marks.length === 0) {
+      setPickedStamp(undefined);
+      return;
+    }
+    setPickedStamp((current) =>
+      current !== undefined && includesMark(markValues, current)
+        ? current
+        : sorted_marks[sorted_marks.length - 1].value
+    );
   }, [markValues, sorted_marks]);
 
   const handleSliderChange = useCallback(
@@ -455,17 +447,15 @@ const DateSliderRange: React.FC<DateSliderRangeProps> = ({
   );
 
   useEffect(() => {
-    startTransition(() => {
-      if (currentMinDate || currentMaxDate) {
-        setDateRangeStamp([
-          dateStringToSliderMinValue(currentMinDate ? currentMinDate : minDate),
-          dateStringToSliderMaxValue(currentMaxDate ? currentMaxDate : maxDate),
-        ]);
-      } else {
-        // Full coverage: left thumb at start-of-day min, right at end-of-day max
-        setDateRangeStamp(fullCoverageRange(minValue, maxValue));
-      }
-    });
+    if (currentMinDate || currentMaxDate) {
+      setDateRangeStamp([
+        dateStringToSliderMinValue(currentMinDate ? currentMinDate : minDate),
+        dateStringToSliderMaxValue(currentMaxDate ? currentMaxDate : maxDate),
+      ]);
+    } else {
+      // Full coverage: left thumb at start-of-day min, right at end-of-day max
+      setDateRangeStamp(fullCoverageRange(minValue, maxValue));
+    }
   }, [currentMinDate, currentMaxDate, minDate, maxDate, minValue, maxValue]);
 
   return (

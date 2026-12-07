@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  startTransition,
   lazy,
   Suspense,
 } from "react";
@@ -594,49 +593,43 @@ const SearchPage = () => {
 
   // Set local states currentLayout according to the url param state and screen size when the page is loaded
   useEffect(() => {
-    startTransition(() => {
-      // Check URL paramState instead of redux state because redux state is not updated before this useEffect
-      if (isUnderLaptop) {
-        // For small screen, if the layout is not full map or full list, then we need to change it to full list
-        // State currentLayout remember the last layout before change to full map, so in this case we set it to full list by default
-        if (
-          urlParamState &&
-          (urlParamState.layout === SearchResultLayoutEnum.FULL_LIST ||
-            urlParamState.layout === SearchResultLayoutEnum.FULL_MAP)
-        ) {
-          setCurrentLayout(SearchResultLayoutEnum.FULL_LIST);
-          return;
-        }
-        // Update redux state to full list
-        dispatch(updateLayout(SearchResultLayoutEnum.FULL_LIST));
-        // Form param to url without navigate
-        redirectSearch(pageReferer.SEARCH_PAGE_REFERER, true, false);
+    // Check URL paramState instead of redux state because redux state is not updated before this useEffect
+    if (isUnderLaptop) {
+      // For small screen, if the layout is not full map or full list, then we need to change it to full list
+      // State currentLayout remember the last layout before change to full map, so in this case we set it to full list by default
+      if (
+        urlParamState &&
+        (urlParamState.layout === SearchResultLayoutEnum.FULL_LIST ||
+          urlParamState.layout === SearchResultLayoutEnum.FULL_MAP)
+      ) {
         setCurrentLayout(SearchResultLayoutEnum.FULL_LIST);
-      } else {
-        // For big screens, if the layout is not full map just update the local state according to the url param state
-        if (
-          urlParamState &&
-          urlParamState.layout !== SearchResultLayoutEnum.FULL_MAP
-        ) {
-          setCurrentLayout(urlParamState.layout);
-          return;
-        }
+        return;
       }
-    });
+      // Update redux state to full list
+      dispatch(updateLayout(SearchResultLayoutEnum.FULL_LIST));
+      // Form param to url without navigate
+      redirectSearch(pageReferer.SEARCH_PAGE_REFERER, true, false);
+      setCurrentLayout(SearchResultLayoutEnum.FULL_LIST);
+    } else {
+      // For big screens, if the layout is not full map just update the local state according to the url param state
+      if (
+        urlParamState &&
+        urlParamState.layout !== SearchResultLayoutEnum.FULL_MAP
+      ) {
+        setCurrentLayout(urlParamState.layout);
+        return;
+      }
+    }
   }, [dispatch, isUnderLaptop, redirectSearch, urlParamState]);
 
   // Set the local states bbox and zoom according to the url param state when the page is loaded
   useEffect(() => {
-    startTransition(() => {
-      if (urlParamState) {
-        setBbox(
-          urlParamState.bbox?.bbox as
-            | [number, number, number, number]
-            | undefined
-        );
-        setZoom(urlParamState.zoom);
-      }
-    });
+    if (urlParamState) {
+      setBbox(
+        urlParamState.bbox?.bbox as [number, number, number, number] | undefined
+      );
+      setZoom(urlParamState.zoom);
+    }
   }, [urlParamState]);
 
   return (

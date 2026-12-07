@@ -1,4 +1,4 @@
-import { PropsWithChildren, startTransition, useEffect, useState } from "react";
+import { PropsWithChildren, useEffect, useState } from "react";
 import {
   Box,
   Typography,
@@ -51,24 +51,22 @@ const AdminScreen = ({
   const [infoError, setInfoError] = useState<string | null>(null);
 
   const fetchSystemInfo = () => {
-    startTransition(() => {
-      setInfoLoading(true);
-      setInfoError(null);
-      ogcAxiosWithRetry
-        .get<OgcInfo>("/ogc/manage/info")
-        .then((res) => {
-          setInfo(res.data);
-          setInfoLoading(false);
-        })
-        .catch((err) => {
-          setInfoError(err?.message || "Failed to fetch system info");
-          setInfoLoading(false);
-        });
-    });
+    setInfoLoading(true);
+    setInfoError(null);
+    ogcAxiosWithRetry
+      .get<OgcInfo>("/ogc/manage/info")
+      .then((res) => {
+        setInfo(res.data);
+        setInfoLoading(false);
+      })
+      .catch((err) => {
+        setInfoError(err?.message || "Failed to fetch system info");
+        setInfoLoading(false);
+      });
   };
 
   useEffect(() => {
-    startTransition(() => setOpen(visible));
+    setOpen(visible);
   }, [visible]);
 
   useEffect(() => {

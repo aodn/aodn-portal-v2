@@ -91,6 +91,11 @@ module.exports = [
       ...tseslint.configs.recommended.rules,
       ...prettierConfig.rules,
 
+      // Off: the previous mitigation wrapped effect setState in startTransition,
+      // which nested badly with React Router v7's default transition wrapping.
+      // Prefer sync prop→state updates in effects; leave transitions to the router.
+      "react-hooks/set-state-in-effect": "off",
+
       "react/react-in-jsx-scope": "off",
       "no-unused-vars": "off", // replaced by the TS version below
       "@typescript-eslint/no-empty-interface": "off",

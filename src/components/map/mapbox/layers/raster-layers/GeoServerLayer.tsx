@@ -2,7 +2,6 @@ import {
   Dispatch,
   FC,
   SetStateAction,
-  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -737,19 +736,17 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
         setMapLoading?.(undefined);
       }
     };
-    startTransition(() => {
-      const layerName = getWmsLayerNames(collection)?.[0] || "";
-      if (layerName && layerName.trim().length > 0) {
-        setIsFetchingWmsLayers(true);
-        onWMSAvailabilityChange?.(true); // Show the loading status again
+    const layerName = getWmsLayerNames(collection)?.[0] || "";
+    if (layerName && layerName.trim().length > 0) {
+      setIsFetchingWmsLayers(true);
+      onWMSAvailabilityChange?.(true); // Show the loading status again
 
-        fetchLayers();
-      } else {
-        setIsFetchingWmsLayers(false);
-        onWMSAvailabilityChange?.(false);
-        setMapLoading?.(undefined);
-      }
-    });
+      fetchLayers();
+    } else {
+      setIsFetchingWmsLayers(false);
+      onWMSAvailabilityChange?.(false);
+      setMapLoading?.(undefined);
+    }
   }, [
     collection,
     dispatch,
