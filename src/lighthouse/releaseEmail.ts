@@ -11,6 +11,7 @@ export const QA_EMAIL_RECIPIENTS = [
   { name: "Md Ashraful Rahman", address: "mdashraful.rahman@utas.edu.au" },
   { name: "Victoria Isaac", address: "victoria.isaac@utas.edu.au" },
   { name: "Alex McKeown", address: "a.mckeown@utas.edu.au" },
+  { name: "Anusha Ginka", address: "anusha.ginka@utas.edu.au" },
 ];
 
 type ReleaseResults = ReturnType<typeof buildReleaseReport>["results"];

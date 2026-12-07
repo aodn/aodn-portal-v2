@@ -47,7 +47,7 @@ test.each(["PASS", "FAIL"] as const)(
     expect(email.text).toContain(input.artifactUrl);
     expect(email.text).toContain(input.reportMarkdown);
     expect(email.recipients).toEqual(QA_EMAIL_RECIPIENTS);
-    expect(email.recipients).toHaveLength(5);
+    expect(email.recipients).toHaveLength(6);
   }
 );
 
@@ -96,7 +96,7 @@ test("explicit recipients override the QA list without changing the preserved de
   expect(email.recipients).toEqual([
     { name: "test@example.org", address: "test@example.org" },
   ]);
-  expect(QA_EMAIL_RECIPIENTS).toHaveLength(5);
+  expect(QA_EMAIL_RECIPIENTS).toHaveLength(6);
   expect(
     QA_EMAIL_RECIPIENTS.some(({ address }) => address === "test@example.org")
   ).toBe(false);
