@@ -58,7 +58,7 @@
     "geojson": "0.5.0",
     "h3-js": "^4.5.0",
     "he": "^1.2.0",
-    "http-proxy-middleware": "4.1.1",
+    "http-proxy-middleware": "4.2.2",
     "lodash": "^4.18.1",
     "mapbox-gl": "3.33.0",
     "media-typer": "^1.1.0",
@@ -113,7 +113,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.5",
     "husky": "^9.1.1",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.0.1",
     "lighthouse": "12.8.2",
     "lint-staged": "^15.2.2",
     "marked": "^18.4.0",
@@ -154,7 +154,7 @@
     "postcss": "^8.5.23",
     "react-is": "^18.3.1",
     "source-map-js": "^1.2.2",
-    "tar": "^7.5.23"
+    "tar": "8.0.2"
   },
   "packageManager": "yarn@4.3.0"
 }
