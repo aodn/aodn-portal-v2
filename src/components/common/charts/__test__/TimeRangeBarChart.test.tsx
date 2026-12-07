@@ -205,6 +205,94 @@ describe("TimeRangeBarChart", () => {
     ).toBe(true);
   });
 
+  it("counts a collection once when open-ended and closed intervals both overlap", () => {
+    const { determineXWithBucketsBy } = getPrivateFunctions();
+    const totalDataset = Object.assign(new OGCCollections(), {
+      collections: [
+        {
+          id: "mixed-open-closed",
+          extent: {
+            temporal: {
+              interval: [
+                ["1964-10-14T14:00:00.000Z", null],
+                ["1964-10-14T14:00:00.000Z", "1964-10-22T13:59:59.000Z"],
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const { buckets } = determineXWithBucketsBy(
+      dayjs.utc("1964-10-14"),
+      dayjs.utc("1964-10-16"),
+      [],
+      totalDataset,
+      DividedBy.day
+    );
+
+    expect(buckets).toHaveLength(3);
+    expect(buckets.every((bucket: Bucket) => bucket.total === 1)).toBe(true);
+  });
+
+  it("does not extend mixed open+closed records past the closed end", () => {
+    const { determineXWithBucketsBy } = getPrivateFunctions();
+    const totalDataset = Object.assign(new OGCCollections(), {
+      collections: [
+        {
+          id: "mixed-open-closed",
+          extent: {
+            temporal: {
+              interval: [
+                ["1964-10-14T14:00:00.000Z", null],
+                ["1964-10-14T14:00:00.000Z", "1964-10-22T13:59:59.000Z"],
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const { buckets } = determineXWithBucketsBy(
+      dayjs.utc("2026-04-01"),
+      dayjs.utc("2026-04-01"),
+      [],
+      totalDataset,
+      DividedBy.day
+    );
+
+    expect(buckets).toHaveLength(1);
+    expect(buckets[0].total).toBe(0);
+  });
+
+  it("keeps truly open-ended collections ongoing and dedupes identical null ends", () => {
+    const { determineXWithBucketsBy } = getPrivateFunctions();
+    const totalDataset = Object.assign(new OGCCollections(), {
+      collections: [
+        {
+          id: "open-ended",
+          extent: {
+            temporal: {
+              interval: [
+                ["2010-12-31T13:00:00.000Z", null],
+                ["2010-12-31T13:00:00.000Z", null],
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const { buckets } = determineXWithBucketsBy(
+      dayjs.utc("2026-04-01"),
+      dayjs.utc("2026-04-01"),
+      ["open-ended"],
+      totalDataset,
+      DividedBy.day
+    );
+
+    expect(buckets).toHaveLength(1);
+    expect(buckets[0].total).toBe(1);
+    expect(buckets[0].imosOnlyCount).toBe(1);
+  });
+
   // Test createSeries
   it("createSeries generates correct series data", () => {
     const { createSeries } = getPrivateFunctions();
