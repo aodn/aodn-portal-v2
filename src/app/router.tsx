@@ -69,6 +69,8 @@ const router = createBrowserRouter([
   {
     // Layout route: renders Header/Footer once, pages render into its <Outlet />
     element: <Layout />,
+    // Replaces RouterProvider fallbackElement (removed in react-router v7).
+    HydrateFallback: Fallback,
     children: [
       {
         path: pageDefault.landing,

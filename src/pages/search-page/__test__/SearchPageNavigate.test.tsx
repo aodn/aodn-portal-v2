@@ -169,13 +169,7 @@ describe("SearchPage with useRedirectSearch", () => {
   it("verifies repeat calls to useRedirectSearch trigger handleNavigation and searches", () => {
     // Any search param works as we do not doing search in this test
     const TestApp = () => (
-      <MemoryRouter
-        initialEntries={["/search?param=1"]}
-        future={{
-          v7_startTransition: true,
-          v7_relativeSplatPath: true,
-        }}
-      >
+      <MemoryRouter initialEntries={["/search?param=1"]}>
         <Provider store={store}>
           <Routes>
             <Route path="/search" element={<SearchPageWrapper />} />
