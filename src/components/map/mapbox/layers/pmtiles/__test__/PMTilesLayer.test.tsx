@@ -6,6 +6,7 @@ import { afterEach, vi } from "vitest";
 import { toAppDayjs } from "@/utils/DateUtils";
 import { dateDefault } from "@/components/common/constants";
 import type { Map } from "mapbox-gl";
+import * as layerOrder from "@/components/map/mapbox/layerOrder";
 import {
   buildPopupHtml,
   buildFeatureStateTotalExpression,
@@ -1291,6 +1292,58 @@ describe("PMTilesLayer - base style restoration", () => {
           })
         )
       )
+    );
+  });
+});
+
+describe("PMTilesLayer - layer ordering", () => {
+  it("adds every PMTiles layer through addRasterDataLayer, not addDataLayer", () => {
+    const rasterSpy = vi.spyOn(layerOrder, "addRasterDataLayer");
+    const dataSpy = vi.spyOn(layerOrder, "addDataLayer");
+    const map = {
+      getSource: vi.fn().mockReturnValue(undefined),
+      addSource: vi.fn(),
+      getLayer: vi.fn().mockReturnValue(undefined),
+      getStyle: vi.fn().mockReturnValue({ layers: [] }),
+      addLayer: vi.fn(),
+    } as unknown as Map;
+
+    addPmtilesSourceAndLayers(map, "pmtiles://density", true);
+
+    const ids = rasterSpy.mock.calls.map(([, layer]) => layer.id);
+    expect(ids).toHaveLength(PMTILE_LAYERS.length * 2 + 1);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        ...PMTILE_LAYERS.map((layer) => layer.id),
+        ...PMTILE_LAYERS.map((layer) => `${layer.id}-hit`),
+        "pmtiles-hex-hover-outline",
+      ])
+    );
+    expect(dataSpy).not.toHaveBeenCalled();
+  });
+
+  it("inserts PMTiles layers below the first base map label layer", () => {
+    const addLayer = vi.fn();
+    const map = {
+      getSource: vi.fn().mockReturnValue(undefined),
+      addSource: vi.fn(),
+      getLayer: vi.fn((id: string) =>
+        id === "country-label" ? { id } : undefined
+      ),
+      getStyle: vi.fn().mockReturnValue({
+        layers: [
+          { id: "land", type: "fill", source: "composite" },
+          { id: "country-label", type: "symbol", source: "composite" },
+        ],
+      }),
+      addLayer,
+    } as unknown as Map;
+
+    addPmtilesSourceAndLayers(map, "pmtiles://density", true);
+
+    expect(addLayer).toHaveBeenCalledTimes(PMTILE_LAYERS.length * 2 + 1);
+    addLayer.mock.calls.forEach(([, beforeId]) =>
+      expect(beforeId).toBe("country-label")
     );
   });
 });
