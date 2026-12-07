@@ -293,6 +293,35 @@ describe("TimeRangeBarChart", () => {
     expect(buckets[0].imosOnlyCount).toBe(1);
   });
 
+  it("keeps an open-ended range when a closed interval does not cover its start", () => {
+    const { determineXWithBucketsBy } = getPrivateFunctions();
+    const totalDataset = Object.assign(new OGCCollections(), {
+      collections: [
+        {
+          id: "unrelated-closed-and-open",
+          extent: {
+            temporal: {
+              interval: [
+                ["2010-01-01T00:00:00.000Z", null],
+                ["1960-01-01T00:00:00.000Z", "1965-01-01T00:00:00.000Z"],
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const { buckets } = determineXWithBucketsBy(
+      dayjs.utc("2026-04-01"),
+      dayjs.utc("2026-04-01"),
+      [],
+      totalDataset,
+      DividedBy.day
+    );
+
+    expect(buckets).toHaveLength(1);
+    expect(buckets[0].total).toBe(1);
+  });
+
   // Test createSeries
   it("createSeries generates correct series data", () => {
     const { createSeries } = getPrivateFunctions();

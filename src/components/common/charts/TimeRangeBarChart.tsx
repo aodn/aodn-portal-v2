@@ -124,11 +124,19 @@ const determineXWithBucketsBy = (
   totalDataset.collections.forEach((collection) => {
     const isImosOnly = collection.id ? imosDataSet.has(collection.id) : false;
     const intervals = collection.extent?.temporal?.interval ?? [];
-    // Prefer closed ranges; only use open-ended [start, null] when none are closed.
+    // Drop an open-ended [start, null] only when a closed interval already covers
+    // that start (duplicate metadata); keep unrelated open ends.
     const closed = intervals.filter((i) => i[0] && i[1]);
-    const source = closed.length
-      ? closed
-      : intervals.filter((i) => i[0] && !i[1]);
+    const open = intervals.filter((i) => {
+      if (!i[0] || i[1]) return false;
+      const openStart = dayjs.utc(i[0]).valueOf();
+      return !closed.some((c) => {
+        const cStart = dayjs.utc(c[0]!).valueOf();
+        const cEnd = dayjs.utc(c[1]!).valueOf();
+        return cStart <= openStart && openStart <= cEnd;
+      });
+    });
+    const source = [...closed, ...open];
 
     // Set dedupes multi-interval hits so each collection counts once per bucket.
     const overlapped = new Set<number>();
