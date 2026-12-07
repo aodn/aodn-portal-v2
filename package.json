@@ -143,6 +143,7 @@
     "npm": ">=8.0.0"
   },
   "resolutions": {
+    "@opentelemetry/instrumentation-mysql2": "^0.67.0",
     "@puppeteer/browsers": "^3.3.1",
     "brace-expansion@^1.1.7": "^1.1.21",
     "brace-expansion@^2.0.2": "^2.1.7",
