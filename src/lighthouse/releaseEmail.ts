@@ -1,6 +1,7 @@
 /** Email content shared by the release notification and its delivery provider. */
 import { formatMetricValue } from "@/lighthouse/metrics";
 import type { buildReleaseReport } from "@/lighthouse/releaseReport";
+import { markdownToEmailHtml } from "@/utils/EmailUtils";
 
 // Preserve existing imports for Lighthouse callers.
 export { buildSesEmailPayload, parseEmailRecipients } from "@/utils/EmailUtils";
@@ -39,18 +40,6 @@ const resultDetails = (results?: ReleaseResults) =>
     ])
     .join("\n");
 
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (character) => {
-    const entities: Record<string, string> = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    };
-    return entities[character];
-  });
-
 export const buildReleaseEmail = ({
   environment,
   ref,
@@ -88,7 +77,11 @@ export const buildReleaseEmail = ({
       "No measurement report was produced. See the failed step in the GitHub Actions logs.",
   ].join("\n");
   // Reuse the complete QA summary instead of duplicating metric validation or
-  // hiding the measured runs. A monospace block preserves its tables in email.
-  const html = `<p><a href="${escapeHtml(runUrl)}">GitHub Actions summary and logs</a>${artifactUrl ? ` · <a href="${escapeHtml(artifactUrl)}">Download reports</a>` : ""}</p><pre style="white-space:pre-wrap;font-family:monospace">${escapeHtml(text)}</pre>`;
+  // hiding the measured runs. The text part keeps the markdown as written.
+  const links = [
+    `[GitHub Actions summary and logs](${runUrl})`,
+    ...(artifactUrl ? [`[Download reports](${artifactUrl})`] : []),
+  ].join(" · ");
+  const html = markdownToEmailHtml(`${links}\n\n${text}`);
   return { recipients, subject, text, html };
 };

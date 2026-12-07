@@ -88,6 +88,18 @@ test("report content is escaped in HTML email", () => {
   expect(email.html).toContain("&amp;");
 });
 
+test("HTML email renders the report markdown with links", () => {
+  const email = buildReleaseEmail({
+    ...input,
+    reportMarkdown: "| Page | Status |\n| --- | --- |\n| landing | **FAIL** |",
+  });
+  expect(email.html).toContain("<table");
+  expect(email.html).toContain('<strong style="color:#cf222e">FAIL</strong>');
+  expect(email.html).toContain(`<a href="${input.runUrl}"`);
+  expect(email.html).toContain(`<a href="${input.artifactUrl}"`);
+  expect(email.html).not.toContain("| --- |");
+});
+
 test("explicit recipients override the QA list without changing the preserved defaults", () => {
   const email = buildReleaseEmail({
     ...input,

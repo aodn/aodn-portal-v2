@@ -4192,6 +4192,7 @@ __metadata:
     lint-staged: "npm:^15.2.2"
     lodash: "npm:4.17.23"
     mapbox-gl: "npm:3.33.0"
+    marked: "npm:^18.4.0"
     media-typer: "npm:^1.1.0"
     msw: "npm:^2.4.9"
     pmtiles: "npm:^4.4.1"
@@ -8598,6 +8599,15 @@ __metadata:
   version: 3.33.0
   resolution: "mapbox-gl@npm:3.33.0"
   checksum: 10c0/b75753b7e498424839923477b23f122fbe56e41be945887f036884f7a4b71aca4bfbfee41a52d39c223d911939530f2f2bba7c3a63a321dfcdd5e4273ee67e22
+  languageName: node
+  linkType: hard
+
+"marked@npm:^18.4.0":
+  version: 18.4.0
+  resolution: "marked@npm:18.4.0"
+  bin:
+    marked: bin/marked.js
+  checksum: 10c0/8f2218293b1fe260f1d0252e758353ffd4a06ce744d795ad26e461ecc8e86355b7311ae42e6241a2e8d629fefd61abef45f2d6bec6b55197469bc9b5a516f439
   languageName: node
   linkType: hard
 

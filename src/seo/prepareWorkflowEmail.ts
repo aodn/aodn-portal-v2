@@ -1,15 +1,17 @@
 /** Prepare a consolidated SES message locally, without network or delivery. */
 import fs from "fs";
 import path from "path";
-import { decode } from "he";
 import { isSeoCli, runCli } from "@/seo/cli";
-import { escapeEntities } from "@/seo/constants";
 import {
   prepareWorkflowReport,
   type WorkflowReportInput,
   type JobResult,
 } from "@/seo/workflowReport";
-import { buildSesEmailPayload, parseEmailRecipients } from "@/utils/EmailUtils";
+import {
+  buildSesEmailPayload,
+  markdownToEmailHtml,
+  parseEmailRecipients,
+} from "@/utils/EmailUtils";
 
 interface WorkflowEmailInput extends WorkflowReportInput {
   sender: string;
@@ -18,7 +20,10 @@ interface WorkflowEmailInput extends WorkflowReportInput {
 
 export const prepareWorkflowEmail = (input: WorkflowEmailInput) => {
   const { overall, markdown: text } = prepareWorkflowReport(input);
-  const html = `<p><a href="${escapeEntities(input.runUrl)}">GitHub Actions summary and logs</a> · <a href="${escapeEntities(input.runUrl)}#artifacts">Environment reports</a></p><pre style="white-space:pre-wrap;font-family:monospace">${escapeEntities(decode(text))}</pre>`;
+  // The report escapes its own values as HTML entities, so it renders as is.
+  const html = markdownToEmailHtml(
+    `[GitHub Actions summary and logs](${input.runUrl}) · [Environment reports](${input.runUrl}#artifacts)\n\n${text}`
+  );
   return buildSesEmailPayload(
     {
       recipients: parseEmailRecipients(input.recipientConfiguration),

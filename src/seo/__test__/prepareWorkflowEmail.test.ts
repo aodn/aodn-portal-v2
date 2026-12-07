@@ -221,8 +221,17 @@ test("HTML escapes error content and links", () => {
   save({ ...report("edge"), errors: ['<script>alert("x")</script>&'] });
   const html = prepareWorkflowEmail(input()).Message.Body.Html.Data;
   expect(html).not.toContain("<script>");
-  expect(html).toContain("&#60;script&#62;");
-  expect(html).toContain("&#38;");
+  expect(html).toContain("&lt;script&gt;");
+  expect(html).toContain("&amp;");
+});
+
+test("HTML email renders the report tables and links instead of raw markdown", () => {
+  saveAll();
+  const html = prepareWorkflowEmail(input()).Message.Body.Html.Data;
+  expect(html).toContain("<table");
+  expect(html).toMatch(/<td[^>]*>edge<\/td>/);
+  expect(html).toContain(`<a href="${input().runUrl}#artifacts"`);
+  expect(html).not.toContain("|---|");
 });
 
 test("missing delivery configuration fails locally and leaves SEO reports untouched", () => {
