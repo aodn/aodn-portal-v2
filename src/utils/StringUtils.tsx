@@ -1,7 +1,7 @@
 // This file is only for string manipulation related helper methods
 // e.g capitalize, concatenate, ...
 
-import { decode } from "he";
+import he from "he";
 
 /**
  * Capitalizes the first letter of a given string.
@@ -48,7 +48,7 @@ export const truncateText = (str: string, truncateCount: number): string => {
 
 export const decodeHtmlEntities = (str: string): string => {
   try {
-    return decode(str, { strict: true });
+    return he.decode(str, { strict: true });
   } catch (ignored) {
     return str;
   }
