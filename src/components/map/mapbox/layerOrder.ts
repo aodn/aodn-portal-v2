@@ -15,8 +15,8 @@ import type { LayerSpecification, Map as MapboxMap } from "mapbox-gl";
  *
  * Mapbox GL Draw (`gl-draw-*`) stays above menu overlays so drawing tools work.
  *
- * Raster data layers (gridded rasters and GeoServer WMS rasters) are the
- * exception: they go below the base map's own labels (country, city, …) via
+ * Area-fill data layers (gridded rasters, GeoServer WMS rasters and PMTiles
+ * hex fills) are the exception: they go below the base map's own labels (country, city, …) via
  * {@link addRasterDataLayer}.
  */
 
@@ -102,7 +102,7 @@ export const getFirstBaseLabelLayerId = (
 };
 
 /**
- * beforeId for a **raster** data layer (gridded or WMS): under the base map labels so they
+ * beforeId for a **raster** data layer (gridded, WMS or PMTiles fill): under the base map labels so they
  * stay readable, else the normal data layer position (e.g. World Imagery has
  * no labels).
  */
@@ -132,7 +132,7 @@ export const addDataLayer = (map: MapboxMap, layer: AddableLayer): void => {
 };
 
 /**
- * Add a raster data layer (gridded or WMS) below the base map labels. Other data layers
+ * Add a raster data layer (gridded, WMS or PMTiles fill) below the base map labels. Other data layers
  * (points, clusters, …) keep using {@link addDataLayer}.
  */
 export const addRasterDataLayer = (

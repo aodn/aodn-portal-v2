@@ -51,7 +51,7 @@ import { InnerHtmlBuilder } from "@/utils/HtmlUtils";
 import { MapDefaultConfig } from "@/components/map/mapbox/constants";
 import MapLayerSelect from "@/components/map/mapbox/component/MapLayerSelect";
 import { TestHelper } from "@/components/common/test/helper";
-import { addDataLayer } from "@/components/map/mapbox/layerOrder";
+import { addRasterDataLayer } from "@/components/map/mapbox/layerOrder";
 import { isMapDrawModeActive } from "@/utils/MapUtils";
 import {
   featureH3CellId,
@@ -372,7 +372,7 @@ const addPmtilesSourceAndLayers = (
   const densityPaint = getFeatureStatePaintProperties(tone);
   PMTILE_LAYERS.forEach((layer) => {
     if (!map.getLayer(layer.id)) {
-      addDataLayer(map, {
+      addRasterDataLayer(map, {
         id: layer.id,
         type: "fill",
         source: SOURCE_ID,
@@ -392,7 +392,7 @@ const addPmtilesSourceAndLayers = (
     }
     const hitId = pmtilesHitLayerId(layer.id);
     if (!map.getLayer(hitId)) {
-      addDataLayer(map, {
+      addRasterDataLayer(map, {
         id: hitId,
         type: "fill",
         source: SOURCE_ID,
@@ -419,7 +419,7 @@ const addPmtilesSourceAndLayers = (
     });
   }
   if (!map.getLayer(HOVER_OUTLINE_LAYER_ID)) {
-    addDataLayer(map, {
+    addRasterDataLayer(map, {
       id: HOVER_OUTLINE_LAYER_ID,
       type: "line",
       source: HOVER_SOURCE_ID,
