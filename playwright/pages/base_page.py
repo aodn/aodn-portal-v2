@@ -3,7 +3,7 @@ from typing import Any, Callable, Tuple
 from urllib.parse import parse_qs, unquote_plus, urlsplit
 
 import pytest
-from playwright.sync_api import Locator, Page, Request, TimeoutError
+from playwright.sync_api import Locator, Page, Request, TimeoutError, expect
 
 from mocks.routes import Routes
 from pages.js_scripts.js_utils import (
@@ -26,8 +26,13 @@ class BasePage:
         return getattr(self.page, name)
 
     def go_to_landing_page(self) -> None:
-        """Navigate to the landing page"""
+        """Navigate to the landing page and wait until it has committed.
+
+        React Router v7 wraps client navigations in startTransition, so the
+        URL/hero can lag the click; wait for the landing marker before return.
+        """
         self.page.get_by_test_id('aodn-home-link').first.click(force=True)
+        expect(self.page.get_by_test_id('hero-text')).to_be_visible()
 
     def get_current_url(self) -> str:
         """Get the current page URL"""

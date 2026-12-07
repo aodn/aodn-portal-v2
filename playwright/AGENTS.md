@@ -53,6 +53,10 @@ not. Setup details: `README.md`.
 
 ## Gotchas
 
+- React Router v7 wraps client navigations in `startTransition`. After clicks
+  that call `navigate()` (e.g. home logo), wait for a destination marker
+  (`expect(...).to_be_visible()` / URL) — immediate `is_visible()` / `is_loaded()`
+  can race the deferred commit.
 - The app behaves differently in `playwright-local` mode: no `HealthChecker`,
   a map test mode, and other `import.meta.env.MODE === "playwright-local"`
   branches in `src/`. Check those before assuming prod behaviour.
