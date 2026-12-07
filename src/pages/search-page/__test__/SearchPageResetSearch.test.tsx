@@ -112,3 +112,60 @@ it("reloads the map search when zoom reset forces the same extent", async () => 
   });
   await waitFor(() => expect(mocks.mapSearches).toBe(searchesAfterLoad + 1));
 });
+
+it("does not abort an in-flight map search on MOVE_START", async () => {
+  let releaseFirstCentroid!: () => void;
+  const firstCentroidGate = new Promise<void>((resolve) => {
+    releaseFirstCentroid = resolve;
+  });
+  let firstCentroidAborted = false;
+  let centroidRequests = 0;
+
+  server.use(
+    http.get("*/api/v1/ogc/collections", async ({ request }) => {
+      const properties = new URL(request.url).searchParams.get("properties");
+      if (properties === "id,centroid") {
+        centroidRequests += 1;
+        if (centroidRequests === 1) {
+          request.signal.addEventListener("abort", () => {
+            firstCentroidAborted = true;
+          });
+          await firstCentroidGate;
+        }
+      }
+      return HttpResponse.json({
+        collections: [],
+        links: [],
+        total: 0,
+        search_after: [],
+      });
+    })
+  );
+
+  render(
+    <Provider store={store}>
+      <ThemeProvider theme={portalTheme}>
+        <MemoryRouter>
+          <SearchPage />
+        </MemoryRouter>
+      </ThemeProvider>
+    </Provider>
+  );
+
+  expect(await screen.findByTestId("search-map")).toBeInTheDocument();
+  await waitFor(() => expect(centroidRequests).toBeGreaterThan(0));
+
+  act(() => {
+    mocks.onMapZoomOrMove?.({
+      ...defaultExtentEvent,
+      type: MapEventEnum.MOVE_START,
+      originalEvent: {},
+    } as unknown as MapEvent);
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(firstCentroidAborted).toBe(false);
+
+  releaseFirstCentroid();
+  await waitFor(() => expect(firstCentroidAborted).toBe(false));
+});

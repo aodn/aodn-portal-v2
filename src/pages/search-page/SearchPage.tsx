@@ -302,17 +302,12 @@ const SearchPage = () => {
       ) {
         // Make sure it is user generated event, if we zoom map via api we do not
         // want the search cancel OR in dev mode where test case use a lot of api
-        // call to move map
+        // call to move map.
+        // Do not abort on ZOOM/MOVE_START: map remount (detail→search) fires
+        // start events with an unchanged extent, so END skips restart and an
+        // abort here would drop the remount centroid fetch. New searches still
+        // abort prior controllers inside doListSearch/doMapSearch.
         if (
-          event?.type === MapEventEnum.ZOOM_START ||
-          event?.type === MapEventEnum.MOVE_START
-        ) {
-          // If another zoom or move starts, we can cancel the current map search
-          // as it is useless because another zoom/move end will come and trigger
-          // search again
-          mapSearchAbortRef.current?.abort();
-          mapSearchAbortRef.current = null;
-        } else if (
           event?.type === MapEventEnum.ZOOM_END ||
           event?.type === MapEventEnum.MOVE_END
         ) {
@@ -517,6 +512,17 @@ const SearchPage = () => {
     debounceHistoryUpdateRef?.current?.cancel();
   }, [location.search]);
 
+  // Abort in-flight searches on leave only. Cancelling on every location.state
+  // change races with history rewrites after detail→search: DETAIL_PAGE_REFERER
+  // starts a centroid fetch, then replace→SEARCH_PAGE_REFERER + requireSearch
+  // false early-returns without restarting — cleanup must not drop that fetch.
+  // Starting a new search still calls cancelAllSearch first below.
+  useEffect(() => {
+    return () => {
+      cancelAllSearch();
+    };
+  }, [cancelAllSearch]);
+
   // You will see this trigger twice, this is due to use of strict-mode
   // which is ok.
   // TODO: Optimize call if possible, this happens when navigate from page
@@ -533,10 +539,11 @@ const SearchPage = () => {
         // However the referer = SEARCH_PAGE_REFERER and requireSearch = false will be persist but redux will be cleared when user refresh the page, so we need to do a full search
         // Therefore we need to check if the redux content is empty or not to decide whether to do a full search or no search
         if (reduxContents.result.total > 0) {
+          // Keep any in-flight map search (e.g. detail return) running.
           return;
-        } else {
-          doListSearch();
         }
+        cancelAllSearch();
+        doListSearch();
       } else if (
         // If user navigate from DetailPage, as the redux store has results content already we just need to do a map search
         // However when user refresh the page, the redux will be cleared, we need to do a full search
@@ -545,21 +552,22 @@ const SearchPage = () => {
         location.state?.requireSearch === false
       ) {
         if (reduxContents.result.total > 0) {
-          if (showMapRef.current) doMapSearch()?.finally(() => {});
+          if (showMapRef.current) {
+            cancelAllSearch();
+            doMapSearch()?.finally(() => {});
+          }
         } else {
+          cancelAllSearch();
           doListSearch();
         }
       } else {
         // In other cases, we need to do a full search
         // This including (but not limit): user pastes the url directly, navigate from landing page, change sort ...
+        cancelAllSearch();
         doListSearch();
       }
     };
     handleNavigation();
-
-    return () => {
-      cancelAllSearch();
-    };
     // Must use location.state as the value inside can be the same reference, and hence will not trigger execution
     // the state object will be different each time.
   }, [cancelAllSearch, doListSearch, doMapSearch, location.state]);
