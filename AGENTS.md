@@ -156,6 +156,9 @@ yarn verify   # lint (--max-warnings 0) → typecheck → unit tests; stops at f
   locally while working in production.
 - **Keep `build.worker.format: "es"`** in `vite.config.ts`. mapbox-gl 3.x
   workers use dynamic imports that the default `iife` format can't build.
+- **`RouterProvider` must keep `useTransitions={false}`.** RR v7 wraps
+  router updates in `startTransition` by default; this app already does too,
+  and nesting both breaks cross-page search/map/sort persistence (E2E).
 - **Two themes coexist.** `@/styles` exports `portalTheme` = `themeRC8`
   (`designTokensRC8.ts`, `fontsRC8.ts`), which you should use for new work.
   `theme.ts` is the older theme. Check which one a component consumes before

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Global mock dispatch
 const mockDispatch = vi.fn();
+const capturedMapSignals: AbortSignal[] = [];
 
 vi.mock("@/app/store/hooks", () => ({
   useAppDispatch: () => mockDispatch,
@@ -60,7 +61,12 @@ vi.mock("@/app/store/searchReducer", () => ({
   fetchResultByUuidNoStore: vi.fn(() => ({
     unwrap: vi.fn().mockResolvedValue({ id: "test" }),
   })),
-  fetchResultNoStore: vi.fn(),
+  fetchResultNoStore: vi.fn((params: { signal?: AbortSignal }) => {
+    if (params?.signal) {
+      capturedMapSignals.push(params.signal);
+    }
+    return { type: "search/fetchResultNoStore" };
+  }),
   fetchResultWithStore: vi.fn(() => ({ abort: vi.fn() })),
   jsonToOGCCollections: vi.fn(() => ({ collections: [] })),
 }));
@@ -110,12 +116,26 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import SearchPage from "../SearchPage";
 import { pageReferer } from "@/components/common/constants";
 import { Provider } from "react-redux";
-import store from "@/app/store/store";
+import store, { getSearchQueryResult } from "@/app/store/store";
 import useRedirectSearch from "../../../hooks/useRedirectSearch";
 
 describe("SearchPage with useRedirectSearch", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    capturedMapSignals.length = 0;
+    vi.mocked(getSearchQueryResult).mockImplementation(
+      (state: any) => state.searchReducer
+    );
+    vi.mocked(store.getState).mockReturnValue({
+      paramReducer: {
+        layout: "LIST",
+        sort: "RELEVANT",
+        bbox: undefined,
+        zoom: undefined,
+      },
+      searchReducer: { result: { total: 0 } },
+      bookmarkList: { items: [], temporaryItem: undefined },
+    } as any);
     // Create some mock data so to proceed with function call then() --> finally() etc
     mockDispatch.mockImplementation(() => {
       return {
@@ -169,13 +189,7 @@ describe("SearchPage with useRedirectSearch", () => {
   it("verifies repeat calls to useRedirectSearch trigger handleNavigation and searches", () => {
     // Any search param works as we do not doing search in this test
     const TestApp = () => (
-      <MemoryRouter
-        initialEntries={["/search?param=1"]}
-        future={{
-          v7_startTransition: true,
-          v7_relativeSplatPath: true,
-        }}
-      >
+      <MemoryRouter initialEntries={["/search?param=1"]}>
         <Provider store={store}>
           <Routes>
             <Route path="/search" element={<SearchPageWrapper />} />
@@ -219,6 +233,70 @@ describe("SearchPage with useRedirectSearch", () => {
 
       // Yet another 2 dispatches
       return waitFor(() => expect(mockDispatch).toHaveBeenCalledTimes(6));
+    });
+  });
+
+  it("keeps the detail-return map search alive across a no-search history rewrite", async () => {
+    vi.mocked(store.getState).mockReturnValue({
+      paramReducer: {
+        layout: "LIST",
+        sort: "RELEVANT",
+        bbox: undefined,
+        zoom: undefined,
+      },
+      // Existing list results → DETAIL_PAGE_REFERER only starts a map search.
+      searchReducer: { result: { total: 2 } },
+      bookmarkList: { items: [], temporaryItem: undefined },
+    } as any);
+
+    const TestApp = () => (
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/search",
+            search: "?param=1",
+            state: {
+              fromNavigate: true,
+              requireSearch: false,
+              referer: pageReferer.DETAIL_PAGE_REFERER,
+            },
+          },
+        ]}
+      >
+        <Provider store={store}>
+          <Routes>
+            <Route path="/search" element={<SearchPageWrapper />} />
+          </Routes>
+        </Provider>
+      </MemoryRouter>
+    );
+
+    const SearchPageWrapper = () => {
+      const redirectSearch = useRedirectSearch();
+      return (
+        <>
+          <SearchPage />
+          <button
+            data-testid="history-rewrite-button"
+            onClick={() =>
+              redirectSearch(pageReferer.SEARCH_PAGE_REFERER, true, false)
+            }
+          >
+            Rewrite
+          </button>
+        </>
+      );
+    };
+
+    render(<TestApp />);
+
+    await waitFor(() => expect(capturedMapSignals.length).toBeGreaterThan(0));
+    const detailReturnSignals = [...capturedMapSignals];
+
+    fireEvent.click(screen.getByTestId("history-rewrite-button"));
+
+    await waitFor(() => {
+      expect(detailReturnSignals.some((signal) => signal.aborted)).toBe(false);
     });
   });
 });

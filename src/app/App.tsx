@@ -1,5 +1,4 @@
 import { RouterProvider } from "react-router-dom";
-import Fallback from "@/pages/error-page/Fallback";
 import { ThemeProvider } from "@mui/material/styles";
 import AppTheme from "@/styles/theme";
 import AppRouter from "@/app/router";
@@ -19,10 +18,12 @@ const app = () => {
         <GlobalLoader>
           <ClipboardProvider>
             <AdminScreen>
-              <RouterProvider
-                router={AppRouter}
-                fallbackElement={<Fallback />}
-              />
+              {/*
+                Opt out of RR v7's default startTransition wrapping — the app
+                already uses startTransition heavily, and nesting both deferred
+                cross-page state (sort/view, filters, map). See RR react-transitions.
+              */}
+              <RouterProvider router={AppRouter} useTransitions={false} />
             </AdminScreen>
           </ClipboardProvider>
         </GlobalLoader>
