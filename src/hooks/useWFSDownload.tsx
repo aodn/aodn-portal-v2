@@ -65,6 +65,8 @@ const useWFSDownload = (onCallback?: () => void) => {
   const expectedTotalChunksRef = useRef<number>(0);
   // File name chosen by the caller; wins over the one the server suggests
   const fileNameRef = useRef<string | undefined>(undefined);
+  // True after cancelDownload(); rejected/abort handlers must not overwrite it.
+  const cancelledRef = useRef(false);
 
   // Helper functions
   const generateFileName = (layerName: string, mediaType?: string) => {
@@ -93,6 +95,7 @@ const useWFSDownload = (onCallback?: () => void) => {
 
   // Cancel download function
   const cancelDownload = useCallback(() => {
+    cancelledRef.current = true;
     if (downloadPromiseRef.current) {
       downloadPromiseRef.current.abort();
       downloadPromiseRef.current = null;
@@ -283,6 +286,7 @@ const useWFSDownload = (onCallback?: () => void) => {
       fileName?: string
     ) => {
       // Clean up any existing download
+      cancelledRef.current = false;
       cleanupDownload();
       fileNameRef.current = fileName;
 
@@ -314,6 +318,10 @@ const useWFSDownload = (onCallback?: () => void) => {
         const resultAction = await downloadPromise;
 
         if (processWFSDownload.rejected.match(resultAction)) {
+          // cancelDownload already set CANCELED; do not replace with a start error.
+          if (cancelledRef.current || resultAction.meta.aborted) {
+            return;
+          }
           setDownloadingStatus(DownloadStatus.ERROR);
           setProgressMessage(
             resultAction.payload?.message || "Failed to start WFS download"
@@ -343,7 +351,7 @@ const useWFSDownload = (onCallback?: () => void) => {
         });
 
         // Only show error if we haven't successfully completed the download
-        if (!downloadCompleted) {
+        if (!downloadCompleted && !cancelledRef.current) {
           setDownloadingStatus(DownloadStatus.ERROR);
           setProgressMessage(
             "Download incomplete - connection closed unexpectedly"

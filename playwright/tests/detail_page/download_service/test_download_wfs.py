@@ -84,7 +84,7 @@ def test_incomplete_download_wfs(
     [
         (
             '06b09398-d3d0-47dc-a54a-a745319fbece',
-            'Failed to start WFS download',
+            'Download cancelled',
         ),
     ],
 )
@@ -94,19 +94,19 @@ def test_download_wfs_cancellation(
     """
     Tests user-initiated cancellation of WFS download.
 
-    - Overrides mock to abort the request (simulates long-running download)
-    - Clicks download → then cancel button
+    - Overrides mock to leave the request pending (cancellable download)
+    - Clicks download → waits for cancel → clicks cancel
     - Verifies cancellation alert is displayed
     """
     detail_page = DetailPage(desktop_page)
     detail_page.load(uuid)
 
     api_router = ApiRouter(desktop_page)
-    # Abort request to simulate cancellable long-running download
-    api_router.route_download_wfs(lambda route: route.abort())
+    # Leave the request hanging so the cancel control can appear.
+    api_router.route_download_wfs(lambda _route: None)
 
     detail_page.download_button.click()
-
+    expect(detail_page.cancel_download_button).to_be_visible()
     detail_page.cancel_download_button.click()
     expect(detail_page.download_status_alert).to_have_text(alert_message)
     detail_page.prevent_http_proxy_errors()
