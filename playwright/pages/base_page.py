@@ -33,9 +33,7 @@ class BasePage:
         """
         self.page.get_by_test_id('aodn-home-link').first.click(force=True)
         # Path must leave /search; hero alone can flash during a raced navigate.
-        self.page.wait_for_url(
-            lambda url: urlsplit(url).path.rstrip('/') == ''
-        )
+        self.page.wait_for_url(lambda url: urlsplit(url).path.rstrip('/') == '')
         expect(self.page.get_by_test_id('hero-text')).to_be_visible()
 
     def get_current_url(self) -> str:
