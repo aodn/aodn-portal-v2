@@ -25,8 +25,12 @@ DOMPurify.addHook?.("afterSanitizeAttributes", (node) => {
   }
 });
 
-const sanitize = (dirty: string): string =>
-  typeof DOMPurify.sanitize === "function" ? DOMPurify.sanitize(dirty) : dirty;
+const sanitize = (dirty: string): string => {
+  if (typeof DOMPurify.sanitize !== "function") {
+    throw new Error("DOMPurify is unavailable: no window");
+  }
+  return DOMPurify.sanitize(dirty);
+};
 
 class InnerHtmlBuilder {
   private html: string = "";
