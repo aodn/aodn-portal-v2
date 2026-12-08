@@ -29,9 +29,13 @@ class BasePage:
         """Navigate to the landing page and wait until it has committed.
 
         React Router v7 wraps client navigations in startTransition, so the
-        URL/hero can lag the click; wait for the landing marker before return.
+        URL/hero can lag the click; wait for path + landing marker before return.
         """
         self.page.get_by_test_id('aodn-home-link').first.click(force=True)
+        # Path must leave /search; hero alone can flash during a raced navigate.
+        self.page.wait_for_url(
+            lambda url: urlsplit(url).path.rstrip('/') == ''
+        )
         expect(self.page.get_by_test_id('hero-text')).to_be_visible()
 
     def get_current_url(self) -> str:

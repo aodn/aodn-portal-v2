@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -225,7 +227,9 @@ def test_search_result_layout_remains_intact_after_reload(
     # switch to full list view
     search_page.result_view_button.click()
     search_page.full_list_view_button.click()
-    search_page.wait_for_search_to_complete()
+    # Wait for the layout URL rewrite to settle; clicking home while a
+    # map-driven history update is still pending can leave us on /search.
+    expect(desktop_page).to_have_url(re.compile(r'layout=FULL_LIST'))
 
     expect(search_page.result_list).to_be_visible()
     expect(search_page.main_map).not_to_be_visible()
@@ -233,6 +237,7 @@ def test_search_result_layout_remains_intact_after_reload(
     search_page.go_to_landing_page()
     landing_page.search.click_search_button()
     search_page.wait_for_search_to_complete()
+    expect(desktop_page).to_have_url(re.compile(r'layout=FULL_LIST'))
 
     expect(search_page.result_list).to_be_visible()
     expect(search_page.main_map).not_to_be_visible()
@@ -240,6 +245,7 @@ def test_search_result_layout_remains_intact_after_reload(
     # reload the page
     desktop_page.reload()
     search_page.wait_for_search_to_complete()
+    expect(desktop_page).to_have_url(re.compile(r'layout=FULL_LIST'))
 
     # verify that the full list view is still active
     expect(search_page.result_list).to_be_visible()

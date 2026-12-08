@@ -1,10 +1,10 @@
 # Playwright E2E suite — Agent Guide
 
-Python (3.10, Poetry) + pytest + `pytest-playwright` (sync API), run against
-the app in `playwright-local` mode. The root `../AGENTS.md` working rules
-(no Git mutations, stay in scope, reuse before creating) and its "Keeping
-AGENTS.md current" section still apply; its Vitest/React/dayjs conventions do
-not. Setup details: `README.md`.
+Python (3.12, conda env `aodn-portal-v2`, Poetry) + pytest +
+`pytest-playwright` (sync API), run against the app in `playwright-local`
+mode. The root `../AGENTS.md` working rules (no Git mutations, stay in scope,
+reuse before creating) and its "Keeping AGENTS.md current" section still
+apply; its Vitest/React/dayjs conventions do not. Setup details: `README.md`.
 
 ## Where code goes
 
@@ -41,11 +41,13 @@ not. Setup details: `README.md`.
 
 ## Running
 
+- Local (default for agents — no Docker): from the repo root run
+  `yarn playwright-local` (starts Vite in `playwright-local` mode; runs Vitest
+  first). In a second shell: `cd playwright`, `conda activate aodn-portal-v2`,
+  then `pytest tests/<path>::<test>` or `pytest -k <name>`.
 - Full suite, dockerized (as CI does): `yarn playwright` from the repo root.
-  Slow, so say why before running it.
-- Local: start the app with `yarn playwright-local` from the root (runs Vitest
-  first; `yarn playwright:no-vitest` skips it), then in `playwright/`:
-  `pytest tests/<path>::<test>` or `pytest -k <name>`.
+  Slow, so say why before running it. Do not use Docker to reproduce a single
+  local failure.
 - Base URL comes from `settings.toml` (`http://localhost:5173`) and is
   overridden by the `BASE_URL` env var.
 - Debug a failure: `pytest --tracing retain-on-failure`, then inspect
@@ -57,6 +59,9 @@ not. Setup details: `README.md`.
   that call `navigate()` (e.g. home logo), wait for a destination marker
   (`expect(...).to_be_visible()` / URL) — immediate `is_visible()` / `is_loaded()`
   can race the deferred commit.
+- Vite must ignore Playwright report dirs in `server.watch.ignored`
+  (`vite.config.ts`). Writing `html-reports/report.html` otherwise
+  full-reloads the app mid-suite (local and Docker).
 - The app behaves differently in `playwright-local` mode: no `HealthChecker`,
   a map test mode, and other `import.meta.env.MODE === "playwright-local"`
   branches in `src/`. Check those before assuming prod behaviour.

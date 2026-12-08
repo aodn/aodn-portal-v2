@@ -120,6 +120,17 @@ export default ({ mode }: ConfigEnv) => {
       port: port,
       watch: {
         usePolling: true,
+        // Local/CI E2E: pytest writing html-reports/report.html must not
+        // full-reload the app under test (usePolling watches the whole repo).
+        ignored: [
+          "**/playwright/html-reports/**",
+          "**/playwright/report_output/**",
+          "**/playwright/reports/**",
+          "**/playwright/test-results/**",
+          "**/playwright/videos/**",
+          "**/playwright/.pytest_cache/**",
+          "**/playwright/.pytest_worker_jsons/**",
+        ],
       },
       proxy: apiProxy,
     },
