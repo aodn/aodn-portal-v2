@@ -345,25 +345,21 @@ const SearchPage = () => {
 
   // Value true meaning full map. So if true set the selected layout as full-map
   // Else set the selected layout as the last layout remembered (stored in currentLayout)
-  // or LIST view by default if user hasn't chosen any view mode
+  // or LIST view by default if user hasn't chosen any view mode.
+  // Dispatch before redirectSearch: the URL writer reads redux synchronously, so
+  // putting updateLayout inside setState (async) left FULL_MAP in the URL and
+  // the URL→redux sync could undo the exit-fullscreen toggle.
   const onToggleDisplay = useCallback(
     (isFullMap: boolean) => {
-      setCurrentLayout((prev) => {
-        dispatch(
-          updateLayout(
-            isFullMap
-              ? SearchResultLayoutEnum.FULL_MAP
-              : isUnderLaptop
-                ? SearchResultLayoutEnum.FULL_LIST
-                : prev || SearchResultLayoutEnum.LIST
-          )
-        );
-        return prev;
-      });
-      // Form param to url without navigate
+      const nextLayout = isFullMap
+        ? SearchResultLayoutEnum.FULL_MAP
+        : isUnderLaptop
+          ? SearchResultLayoutEnum.FULL_LIST
+          : currentLayout || SearchResultLayoutEnum.LIST;
+      dispatch(updateLayout(nextLayout));
       redirectSearch(pageReferer.SEARCH_PAGE_REFERER, true, false);
     },
-    [dispatch, isUnderLaptop, redirectSearch]
+    [currentLayout, dispatch, isUnderLaptop, redirectSearch]
   );
 
   const onChangeSorting = useCallback(

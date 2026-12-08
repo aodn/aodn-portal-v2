@@ -14,6 +14,8 @@ Test coverage includes:
 - View state handling for pasted URLs with different screen sizes
 """
 
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -81,8 +83,13 @@ def test_sort_and_view_states_persist_across_page(
     # Select full map view and toggle to check if the states persist
     search_page.result_view_button.click()
     search_page.full_map_view_button.click()
-    search_page.wait_for_page_stabilization()
+    expect(responsive_page).to_have_url(re.compile(r'layout=FULL_MAP'))
     search_page.map_toggle_button.click()
+    # Exit-fullscreen must restore the remembered layout in the URL before
+    # asserting the result chrome (sort/view buttons are hidden on FULL_MAP).
+    expect(responsive_page).to_have_url(
+        re.compile(rf'layout={view_type.test_id}')
+    )
     expect(
         search_page.get_result_sort_button(sort_type.test_id)
     ).to_be_visible()
