@@ -49,7 +49,7 @@ import {
 import {
   buildGriddedManifestUrl,
   buildGriddedPointUrl,
-} from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/Common";
+} from "@/app/store/griddedTileUrls";
 import { DatasetStatus } from "./datasetEnums";
 import { DatasetMetadata } from "./DatasetMetadataDefinitions";
 import {
