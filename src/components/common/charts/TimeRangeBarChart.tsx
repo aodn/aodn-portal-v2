@@ -122,33 +122,36 @@ const determineXWithBucketsBy = (
   const defaultEndTime = Date.now() * 2;
 
   totalDataset.collections.forEach((collection) => {
-    // Determine this once per collection instead of per interval
     const isImosOnly = collection.id ? imosDataSet.has(collection.id) : false;
-
-    collection.extent?.temporal?.interval?.forEach((interval) => {
-      const start = interval[0] ? dayjs.utc(interval[0]).valueOf() : null;
-      if (!start) return;
-
-      const end = interval[1]
-        ? dayjs.utc(interval[1]).valueOf()
-        : defaultEndTime;
-
-      // Since buckets are ordered chronologically, we can skip and break early
-      for (const bucket of buckets) {
-        if (bucket.end < start) {
-          continue; // Bucket is entirely before our target interval
-        }
-        if (bucket.start > end) {
-          break; // Bucket is entirely after, and all subsequent buckets will also be
-        }
-
-        // If we reach here, there is an overlap
-        if (isImosOnly) {
-          bucket.imosOnlyCount++;
-        }
-        bucket.total++;
-      }
+    const intervals = collection.extent?.temporal?.interval ?? [];
+    // Drop an open-ended [start, null] only when a closed sibling shares the same
+    // start (duplicate metadata); keep open ends with a distinct start.
+    const closed = intervals.filter((i) => i[0] && i[1]);
+    const open = intervals.filter((i) => {
+      if (!i[0] || i[1]) return false;
+      const openStart = dayjs.utc(i[0]).valueOf();
+      return !closed.some((c) => dayjs.utc(c[0]!).valueOf() === openStart);
     });
+    const source = [...closed, ...open];
+
+    // Set dedupes multi-interval hits so each collection counts once per bucket.
+    const overlapped = new Set<number>();
+    for (const [startRaw, endRaw] of source) {
+      const start = dayjs.utc(startRaw!).valueOf();
+      if (Number.isNaN(start)) continue;
+      const end = endRaw ? dayjs.utc(endRaw).valueOf() : defaultEndTime;
+      if (Number.isNaN(end)) continue;
+      for (let i = 0; i < buckets.length; i++) {
+        if (buckets[i].end < start) continue;
+        if (buckets[i].start > end) break;
+        overlapped.add(i);
+      }
+    }
+
+    for (const i of overlapped) {
+      buckets[i].total++;
+      if (isImosOnly) buckets[i].imosOnlyCount++;
+    }
   });
   return { xValues, buckets };
 };

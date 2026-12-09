@@ -82,11 +82,6 @@ Page layout: `<Page>.tsx` composes; `layout/` = where things render;
   map and result-list trees (performance-sensitive).
 - List keys: stable domain IDs. Index keys only for truly static lists.
 
-**State**
-
-- Use `useAppDispatch` / `useAppSelector` from `@/app/store/hooks`, never the
-  bare `react-redux` hooks.
-
 **Imports**
 
 - Use the `@/` alias in new and touched code. Existing relative imports can

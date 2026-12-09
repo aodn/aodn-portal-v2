@@ -207,4 +207,77 @@ describe("evaluateSubsettingSupport", () => {
       ).toBe(true);
     });
   });
+
+  describe("Original NetCDFs", () => {
+    // GeoServer is the map layer. Its answer is the opposite of the files.
+    const geoServer = (
+      overrides: Partial<MapSubsettingCapabilities>
+    ): MapSubsettingCapabilities =>
+      base({
+        selectedLayerId: LayerName.GeoServer,
+        isSupportPMTiles: false,
+        ...overrides,
+      });
+
+    it("shows the time slider when the files have time", () => {
+      expect(
+        evaluateSubsettingSupport(
+          SubsettingType.TimeSlider,
+          geoServer({ geoServerHasTime: false, originalNetcdfsHasTime: true }),
+          layers
+        )
+      ).toBe(true);
+    });
+
+    it("hides the time slider when no file has time", () => {
+      expect(
+        evaluateSubsettingSupport(
+          SubsettingType.TimeSlider,
+          geoServer({ geoServerHasTime: true, originalNetcdfsHasTime: false }),
+          layers
+        )
+      ).toBe(false);
+    });
+
+    it("shows draw rect when the files have a box", () => {
+      expect(
+        evaluateSubsettingSupport(
+          SubsettingType.DrawRect,
+          geoServer({
+            geoServerDrawRect: false,
+            originalNetcdfsHasSpatial: true,
+          }),
+          layers
+        )
+      ).toBe(true);
+    });
+
+    it("hides draw rect when no file has a box", () => {
+      expect(
+        evaluateSubsettingSupport(
+          SubsettingType.DrawRect,
+          geoServer({
+            geoServerDrawRect: true,
+            originalNetcdfsHasSpatial: false,
+          }),
+          layers
+        )
+      ).toBe(false);
+    });
+
+    it("lets the map layer decide while the files are unknown", () => {
+      const caps = geoServer({
+        geoServerHasTime: true,
+        geoServerDrawRect: true,
+        originalNetcdfsHasTime: null,
+        originalNetcdfsHasSpatial: null,
+      });
+      expect(
+        evaluateSubsettingSupport(SubsettingType.TimeSlider, caps, layers)
+      ).toBe(true);
+      expect(
+        evaluateSubsettingSupport(SubsettingType.DrawRect, caps, layers)
+      ).toBe(true);
+    });
+  });
 });

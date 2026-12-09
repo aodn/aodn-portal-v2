@@ -1,5 +1,4 @@
 import { RouterProvider } from "react-router-dom";
-import Fallback from "@/pages/error-page/Fallback";
 import { ThemeProvider } from "@mui/material/styles";
 import AppTheme from "@/styles/theme";
 import AppRouter from "@/app/router";
@@ -19,10 +18,7 @@ const app = () => {
         <GlobalLoader>
           <ClipboardProvider>
             <AdminScreen>
-              <RouterProvider
-                router={AppRouter}
-                fallbackElement={<Fallback />}
-              />
+              <RouterProvider router={AppRouter} />
             </AdminScreen>
           </ClipboardProvider>
         </GlobalLoader>

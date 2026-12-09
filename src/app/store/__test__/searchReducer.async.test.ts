@@ -1,12 +1,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { fetchGriddedTileProducts, ogcAxiosWithRetry } from "../searchReducer";
 import {
   processWFSDownload,
   processWFSEstimateSize,
   processCoEstimateSize,
-  fetchGriddedTileProducts,
   processDatasetDownload,
-  ogcAxiosWithRetry,
-} from "../searchReducer";
+} from "@/app/store/downloadApi";
 import {
   WFSDownloadRequest,
   DatasetDownloadRequest,
@@ -53,21 +52,21 @@ describe("searchReducer async thunks", () => {
       .mockResolvedValue({ data: response } as any);
     const store = configureStore({ reducer: (state = {}) => state });
 
-    const result = await store.dispatch(processDatasetDownload(request) as any);
+    const retryCondition = vi.fn();
+    const result = await store.dispatch(
+      processDatasetDownload({ ...request, retryCondition }) as any
+    );
 
+    // Retry options are split from the body and passed as axios config
     expect(spy).toHaveBeenCalledWith(
       "/ogc/processes/download/execution",
       request,
-      expect.objectContaining({
-        "axios-retry": expect.objectContaining({
-          retryCondition: expect.any(Function),
-        }),
-      })
+      { "axios-retry": { retryCondition } }
     );
     expect(result.payload).toEqual(response);
   });
 
-  it("processDatasetDownload does not retry a 429 (per-user limit hit)", async () => {
+  it("processDatasetDownload passes the caller's retryCondition to axios-retry", async () => {
     const request: DatasetDownloadRequest = {
       inputs: {
         uuid: "collection-id",
@@ -92,17 +91,15 @@ describe("searchReducer async thunks", () => {
       data: {},
     } as any);
     const store = configureStore({ reducer: (state = {}) => state });
+    const retryCondition = vi.fn();
 
-    await store.dispatch(processDatasetDownload(request) as any);
+    await store.dispatch(
+      processDatasetDownload({ ...request, retryCondition }) as any
+    );
 
-    // 429 from this endpoint means the recipient is already at the per-user
-    // concurrency limit - a stable rejection, not transient server load, so
-    // it must be excluded from the shared instance's default 10x
-    // exponential-backoff retry (which treats 429 as retryable).
-    const retryCondition = (spy.mock.calls[0][2] as any)["axios-retry"]
-      .retryCondition;
-    expect(retryCondition({ response: { status: 429 } })).toBe(false);
-    expect(retryCondition({ response: { status: 500 } })).toBe(true);
+    expect((spy.mock.calls[0][2] as any)["axios-retry"].retryCondition).toBe(
+      retryCondition
+    );
   });
 
   it("processWFSDownload sends correct request body", async () => {
@@ -230,7 +227,11 @@ describe("searchReducer async thunks", () => {
     });
 
     await store.dispatch(
-      fetchGriddedTileProducts({ uuid: "test-uuid" }) as any
+      fetchGriddedTileProducts({
+        uuid: "test-uuid",
+        retries: 2,
+        retryDelay: (n) => 1000 * n,
+      }) as any
     );
 
     expect(spy).toHaveBeenCalledTimes(1);
@@ -239,10 +240,10 @@ describe("searchReducer async thunks", () => {
     // No query params — the listing takes none.
     expect(config).not.toHaveProperty("params");
     expect(config?.signal).toBeDefined();
-    // The shared instance retries 10x; a DAS warmup 503 must not stay alive for
-    // ~17 minutes per page view.
+    // The caller's retries/retryDelay are forwarded to axios-retry, not
+    // sent as query params.
     expect((config as any)["axios-retry"]).toEqual(
-      expect.objectContaining({ retries: 2 })
+      expect.objectContaining({ retries: 2, retryDelay: expect.any(Function) })
     );
   });
 });

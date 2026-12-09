@@ -1,4 +1,4 @@
-import { FC, useEffect, useState } from "react";
+import { FC, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Box, Button, Grid, Stack, Typography, alpha } from "@mui/material";
 import { portalTheme } from "@/styles";
@@ -9,9 +9,7 @@ import {
   getNewsCards,
   getFeaturedGroup,
 } from "@/pages/landing-page/features/news/constants";
-import useBreakpoint from "@/hooks/useBreakpoint";
-import useScrollToElement from "@/hooks/useScrollToElement";
-import { HEADER_HEIGHT, HEADER_HEIGHT_MOBILE } from "@/app/layout/constant";
+import useNewsCardStatuses from "@/pages/landing-page/features/news/useNewsCardStatuses";
 import NewsCard from "@/pages/landing-page/features/news/components/NewsCard";
 import { SearchKeys } from "@/components/search/constants";
 
@@ -30,18 +28,8 @@ const News: FC<NewsProps> = ({ cards = NEWS_CARDS_DATA }) => {
   const [searchParams] = useSearchParams();
   const featured = getFeaturedGroup(searchParams.get("featured"), cards);
   const [selected, setSelected] = useState(featured ?? SearchKeys.IMOS);
-  const { isMobile } = useBreakpoint();
-  // Stop below the sticky header so the whole section shows
-  const { scrollToElement, elementRef } = useScrollToElement({
-    offset: isMobile ? HEADER_HEIGHT_MOBILE : HEADER_HEIGHT,
-  });
+  const statuses = useNewsCardStatuses(cards);
   const white = portalTheme.palette.common.white;
-
-  // Partners link here with ?featured=<group>, so bring the section into view
-  useEffect(() => {
-    if (featured) scrollToElement();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [featured]);
 
   const tabSx = {
     display: "inline-flex",
@@ -88,7 +76,6 @@ const News: FC<NewsProps> = ({ cards = NEWS_CARDS_DATA }) => {
   return (
     <Box
       component="section"
-      ref={elementRef}
       aria-label="Featured Datasets"
       sx={{
         py: { xs: 4, sm: 6 },
@@ -170,7 +157,7 @@ const News: FC<NewsProps> = ({ cards = NEWS_CARDS_DATA }) => {
       <Grid container spacing={3}>
         {getNewsCards(selected, cards).map((news) => (
           <Grid key={news.id} size={{ xs: 12, sm: 6, md: 4 }}>
-            <NewsCard news={news} />
+            <NewsCard news={news} status={statuses[news.uuid]} />
           </Grid>
         ))}
       </Grid>

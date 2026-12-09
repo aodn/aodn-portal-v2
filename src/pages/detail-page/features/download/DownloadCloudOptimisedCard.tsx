@@ -1,11 +1,4 @@
-import {
-  FC,
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Stack } from "@mui/material";
 import DownloadDialog from "./download-dialog/DownloadDialog";
 import {
@@ -23,7 +16,7 @@ import DownloadSubsetting from "./DownloadSubsetting";
 import DownloadSelect from "./DownloadSelect";
 import DownloadSizeWarning, { isDownloadBlocked } from "./DownloadSizeWarning";
 import useEstimateSize from "../../../../hooks/useEstimateSize";
-import { processCoEstimateSize } from "@/app/store/searchReducer";
+import { processCoEstimateSize } from "@/app/store/downloadApi";
 import { getCODatasetOptions } from "@/utils/DatasetOptionUtils";
 import DownloadSourceChip from "./DownloadSourceChip";
 import {
@@ -92,12 +85,10 @@ const DownloadCloudOptimisedCard: FC<DownloadCardProps> = ({
         (opt) => opt.value === selectedCoKey
       );
       if (matchedOption) {
-        startTransition(() => {
-          setSelectedDataItem(selectedCoKey);
-          getAndSetDownloadConditions(DownloadConditionType.KEY, [
-            new KeyCondition("key", selectedCoKey),
-          ]);
-        });
+        setSelectedDataItem(selectedCoKey);
+        getAndSetDownloadConditions(DownloadConditionType.KEY, [
+          new KeyCondition("key", selectedCoKey),
+        ]);
       }
     }
   }, [
@@ -126,14 +117,12 @@ const DownloadCloudOptimisedCard: FC<DownloadCardProps> = ({
     );
 
     if (dataSelectOptions.length > 0 && !hasKeyCondition && !selectedCoKey) {
-      startTransition(() => {
-        const defaultValue = dataSelectOptions[0].value;
-        setSelectedDataItem(defaultValue);
-        getAndSetDownloadConditions(DownloadConditionType.KEY, [
-          new KeyCondition("key", defaultValue),
-        ]);
-        setSelectedCoKey?.(defaultValue);
-      });
+      const defaultValue = dataSelectOptions[0].value;
+      setSelectedDataItem(defaultValue);
+      getAndSetDownloadConditions(DownloadConditionType.KEY, [
+        new KeyCondition("key", defaultValue),
+      ]);
+      setSelectedCoKey?.(defaultValue);
     }
   }, [
     dataSelectOptions,
@@ -194,14 +183,12 @@ const DownloadCloudOptimisedCard: FC<DownloadCardProps> = ({
     );
 
     if (validFormat !== selectedFormat || !hasMatchingFormatCondition) {
-      startTransition(() => {
-        setSelectedFormat(validFormat);
-        if (!hasMatchingFormatCondition) {
-          getAndSetDownloadConditions(DownloadConditionType.FORMAT, [
-            new FormatCondition("format", validFormat),
-          ]);
-        }
-      });
+      setSelectedFormat(validFormat);
+      if (!hasMatchingFormatCondition) {
+        getAndSetDownloadConditions(DownloadConditionType.FORMAT, [
+          new FormatCondition("format", validFormat),
+        ]);
+      }
     }
   }, [
     filteredDownloadFormats,

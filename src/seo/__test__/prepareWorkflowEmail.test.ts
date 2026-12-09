@@ -3,8 +3,9 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { writeWorkflowSummary } from "@/seo/prepareWorkflowSummary";
+import { QA_EMAIL_RECIPIENTS } from "@/lighthouse/releaseEmail";
 import { prepareWorkflowEmail } from "@/seo/prepareWorkflowEmail";
+import { writeWorkflowSummary } from "@/seo/prepareWorkflowSummary";
 import {
   parseSeoEnvironmentReport,
   prepareWorkflowReport,
@@ -221,8 +222,36 @@ test("HTML escapes error content and links", () => {
   save({ ...report("edge"), errors: ['<script>alert("x")</script>&'] });
   const html = prepareWorkflowEmail(input()).Message.Body.Html.Data;
   expect(html).not.toContain("<script>");
-  expect(html).toContain("&#60;script&#62;");
-  expect(html).toContain("&#38;");
+  expect(html).toContain("&lt;script&gt;");
+  expect(html).toContain("&amp;");
+});
+
+test("HTML email renders the report tables and links instead of raw markdown", () => {
+  saveAll();
+  const html = prepareWorkflowEmail(input()).Message.Body.Html.Data;
+  expect(html).toContain("<table");
+  expect(html).toMatch(/<td[^>]*>edge<\/td>/);
+  expect(html).toContain(`<a href="${input().runUrl}#artifacts"`);
+  expect(html).not.toContain("|---|");
+});
+
+test.each(["qa", " qa "])(
+  "recipient configuration %s uses the saved QA list",
+  (recipientConfiguration) => {
+    const payload = prepareWorkflowEmail({
+      ...input(),
+      recipientConfiguration,
+    });
+    expect(payload.Destination.ToAddresses).toEqual(
+      QA_EMAIL_RECIPIENTS.map(({ address }) => address)
+    );
+  }
+);
+
+test("whitespace-only recipients do not fall back to the QA list", () => {
+  expect(() =>
+    prepareWorkflowEmail({ ...input(), recipientConfiguration: "   " })
+  ).toThrow(/LH_EMAIL_RECIPIENTS/);
 });
 
 test("missing delivery configuration fails locally and leaves SEO reports untouched", () => {

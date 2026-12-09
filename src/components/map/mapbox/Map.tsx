@@ -1,11 +1,4 @@
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useState,
-  useMemo,
-  startTransition,
-} from "react";
+import React, { memo, useCallback, useEffect, useState, useMemo } from "react";
 import type {
   LngLatBounds,
   Map as MapboxMap,
@@ -71,11 +64,13 @@ const styles = [
     id: "3",
     name: "Satellite Map",
     style: "mapbox://styles/mapbox/satellite-v9",
+    dark: true,
   },
   {
     id: "4",
     name: "World Imagery",
     style: ERSIWorldImagery as StyleSpecification,
+    dark: true,
     attribution:
       "Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
   },
@@ -91,6 +86,9 @@ const getInitialStyle = (baseMap?: BaseMapPreference) => {
     styles[MapDefaultConfig.DEFAULT_STYLE]
   );
 };
+
+const isDarkBaseMap = (styleId: string): boolean =>
+  styles.find((s) => s.id === styleId)?.dark === true;
 
 const { WEST_LON, EAST_LON, NORTH_LAT, SOUTH_LAT } =
   MapDefaultConfig.BBOX_ENDPOINTS;
@@ -233,6 +231,11 @@ const ReactMap = memo(
         map.setProjection(projection);
         // Stop drag cause map to rotate.
         map.dragRotate.disable();
+        // Keep pinch zoom but stop two-finger rotation and two-finger tilt.
+        map.touchZoomRotate.disableRotation();
+        map.touchPitch.disable();
+        // Shift+arrow keys rotate and tilt; arrow pan and +/- zoom stay on.
+        map.keyboard.disableRotation();
 
         // No map may zoom out past one whole world, or mapbox repeats
         // longitudes and stops keeping the view centred.
@@ -391,7 +394,7 @@ const ReactMap = memo(
       containerRef?.isConnected,
     ]);
 
-    useEffect(() => startTransition(() => setLoading(progress)), [progress]);
+    useEffect(() => setLoading(progress), [progress]);
 
     // Only render if map is initialized and container is still connected
     if (!map || !containerRef?.isConnected) {
@@ -446,4 +449,4 @@ const ReactMap = memo(
 ReactMap.displayName = "ReactMap";
 export default ReactMap;
 
-export { styles, getInitialStyle };
+export { styles, getInitialStyle, isDarkBaseMap };

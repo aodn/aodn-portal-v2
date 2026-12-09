@@ -5,9 +5,9 @@ import {
   useEffect,
   useMemo,
   FormEvent,
-  startTransition,
 } from "react";
 import { useParams } from "react-router-dom";
+import { isNetworkError, isRetryableError } from "axios-retry";
 import { useAppDispatch } from "@/app/store/hooks";
 import { DataUsageInformation } from "@/pages/detail-page/features/download/download-dialog/DataUsageForm";
 import { useDetailPageContext } from "@/pages/detail-page/context/detail-page-context";
@@ -22,7 +22,7 @@ import {
   DownloadConditionType,
   getValidEstimatedSizeBytes,
 } from "@/pages/detail-page/context/DownloadDefinitions";
-import { processDatasetDownload } from "@/app/store/searchReducer";
+import { processDatasetDownload } from "@/app/store/downloadApi";
 import { trackCustomEvent } from "@/analytics/customEventTracker";
 import { AnalyticsEvent } from "@/analytics/analyticsEvents";
 import { calculateBboxes } from "@/analytics/downloadCODataEvent";
@@ -73,7 +73,8 @@ export const useDownloadDialog = (
   // ================== DEPENDENCIES & CONTEXT ==================
   const { uuid } = useParams<{ uuid: string }>();
   const dispatch = useAppDispatch();
-  const { downloadConditions, collection } = useDetailPageContext();
+  const { downloadConditions, collection, downloadService } =
+    useDetailPageContext();
 
   // ================== STATE MANAGEMENT ==================
   const [activeStep, setActiveStep] = useState(0);
@@ -151,46 +152,44 @@ export const useDownloadDialog = (
   useEffect(() => {
     if (!isOpen) return;
 
-    startTransition(() => {
-      // Reset all state when dialog opens
-      setActiveStep(0);
-      setProcessingStatus("");
-      setErrorToastMessage("");
-      setIsSuccess(false);
-      setCreatedJobID(undefined);
-      setIsProcessing(false);
+    // Reset all state when dialog opens
+    setActiveStep(0);
+    setProcessingStatus("");
+    setErrorToastMessage("");
+    setIsSuccess(false);
+    setCreatedJobID(undefined);
+    setIsProcessing(false);
 
-      // Load saved data from localStorage
-      try {
-        const savedEmail = localStorage.getItem("download_dialog_email") || "";
-        const savedDataUsageString = localStorage.getItem(
-          "download_dialog_dataUsage"
-        );
+    // Load saved data from localStorage
+    try {
+      const savedEmail = localStorage.getItem("download_dialog_email") || "";
+      const savedDataUsageString = localStorage.getItem(
+        "download_dialog_dataUsage"
+      );
 
-        setEmail(savedEmail);
+      setEmail(savedEmail);
 
-        if (savedDataUsageString) {
-          try {
-            const savedDataUsage = JSON.parse(savedDataUsageString);
-            setDataUsage(savedDataUsage);
-          } catch {
-            setDataUsage({
-              purposes: [],
-              sectors: [],
-              allow_contact: null,
-            });
-          }
-        } else {
+      if (savedDataUsageString) {
+        try {
+          const savedDataUsage = JSON.parse(savedDataUsageString);
+          setDataUsage(savedDataUsage);
+        } catch {
           setDataUsage({
             purposes: [],
             sectors: [],
             allow_contact: null,
           });
         }
-      } catch (error) {
-        console.warn("Error loading saved data:", error);
+      } else {
+        setDataUsage({
+          purposes: [],
+          sectors: [],
+          allow_contact: null,
+        });
       }
-    });
+    } catch (error) {
+      console.warn("Error loading saved data:", error);
+    }
   }, [isOpen]); // Only depend on isOpen
 
   // ================== SYNC LATEST VALUES ==================
@@ -378,7 +377,22 @@ export const useDownloadDialog = (
         },
       };
 
-      dispatch(processDatasetDownload(request))
+      dispatch(
+        processDatasetDownload({
+          ...request,
+          // 429 here means this recipient is already at the per-user
+          // concurrency limit - a stable rejection, not transient server
+          // load. The shared instance's default retryCondition treats 429
+          // as retryable (10x exponential back-off, up to ~17 minutes),
+          // which would leave the user staring at a spinner instead of the
+          // "you're at your limit" message.
+          retryCondition: (error) =>
+            error.response?.status !== 429 &&
+            (isNetworkError(error) ||
+              isRetryableError(error) ||
+              error.code === "ECONNABORTED"),
+        })
+      )
         .unwrap()
         .then((response: DownloadExecutionResponse) => {
           const statusCode = response?.status?.message;
@@ -505,6 +519,8 @@ export const useDownloadDialog = (
       start_date: dateRange.start,
       end_date: dateRange.end,
       format: format,
+      // Which download card was used, e.g. "OriginalNetcdfs" or "CloudOptimised"
+      download_service: downloadService,
       ...(subsettingSelectionCount > 0 &&
         Object.keys(bboxes).length > 0 &&
         bboxes),
@@ -516,7 +532,15 @@ export const useDownloadDialog = (
 
     setIsProcessing(true);
     submitJob(emailToSubmit);
-  }, [activeStep, email, handleStepChange, submitJob, isEmailValid, uuid]);
+  }, [
+    activeStep,
+    email,
+    handleStepChange,
+    submitJob,
+    isEmailValid,
+    uuid,
+    downloadService,
+  ]);
 
   // ================== UI HELPERS ==================
   const getProcessStatusText = useCallback((): string => {

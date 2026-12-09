@@ -2,7 +2,10 @@
 import fs from "fs";
 import path from "path";
 import { isLighthouseCli, runCli, workDir } from "@/lighthouse/cli";
-import { buildSesEmailPayload, parseEmailRecipients } from "@/utils/EmailUtils";
+import {
+  buildSesEmailPayload,
+  resolveEmailRecipients,
+} from "@/utils/EmailUtils";
 import {
   buildReleaseEmail,
   QA_EMAIL_RECIPIENTS,
@@ -60,10 +63,10 @@ export const prepareReleaseEmail = (
     ...input,
     results,
     reportMarkdown: readOptional(path.join(input.directory, "report.md")),
-    recipients:
-      input.recipientConfiguration.trim() === "qa"
-        ? QA_EMAIL_RECIPIENTS
-        : parseEmailRecipients(input.recipientConfiguration),
+    recipients: resolveEmailRecipients(
+      input.recipientConfiguration,
+      QA_EMAIL_RECIPIENTS
+    ),
   });
   return buildSesEmailPayload(email, input.sender);
 };

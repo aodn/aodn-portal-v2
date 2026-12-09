@@ -40,6 +40,10 @@ const STATIC_LAYER_LABEL_LAYOUT: SymbolLayerSpecification["layout"] = {
   "text-allow-overlap": false,
   "text-ignore-placement": false,
   "symbol-placement": "point",
+  // Wider collision box while zoomed out, so repeated names on one
+  // multipolygon overlap and Mapbox keeps fewer of them.
+  // At zoom 2 the padding is 40 pixels, at zoom 5 it is 20, and at zoom 7 it is back to Mapbox's usual 2.
+  "text-padding": ["interpolate", ["linear"], ["zoom"], 2, 40, 5, 20, 7, 2],
 };
 
 // Use to create a static layer on a map, you need to add a menu item to select those layers,

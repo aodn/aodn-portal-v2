@@ -9,6 +9,7 @@ import { AnalyticsEvent } from "../../../../analytics/analyticsEvents";
 import { trackCustomEvent } from "../../../../analytics/customEventTracker";
 import { dataAccessParams } from "../../../../analytics/dataAccessEvent";
 import CopyButton from "../../../common/buttons/CopyButton";
+import { useDetailPageContext } from "@/pages/detail-page/context/detail-page-context";
 
 interface LinkCardProps {
   icon?: boolean;
@@ -28,6 +29,7 @@ const LinkCard: FC<LinkCardProps> = ({
   const { checkIsCopied } = useClipboardContext();
   const [hoverOnContent, setHoverOnContent] = useState<boolean>(false);
   const { isUnderLaptop } = useBreakpoint();
+  const { collection } = useDetailPageContext();
 
   const isVisibleCopyButton = useMemo(() => {
     if (isUnderLaptop) {
@@ -101,7 +103,7 @@ const LinkCard: FC<LinkCardProps> = ({
               // Track data access event click
               trackCustomEvent(
                 AnalyticsEvent.DATA_ACCESS_CLICK,
-                dataAccessParams(link)
+                dataAccessParams(link, collection)
               );
             }}
           >
@@ -130,7 +132,7 @@ const LinkCard: FC<LinkCardProps> = ({
                   // Track data access copy event
                   trackCustomEvent(
                     AnalyticsEvent.DATA_ACCESS_CLICK,
-                    dataAccessParams(link)
+                    dataAccessParams(link, collection)
                   );
                 },
                 tooltipText: ["Copy link", "Link copied"],

@@ -32,6 +32,12 @@ export interface TileManifest {
   flagMeanings?: string[] | null;
 }
 
+export interface TileManifestRequest {
+  // The product's visual_manifest_url_template, with a {datetime} token.
+  manifestTemplate: string;
+  datetime: string;
+}
+
 export type GriddedValueRange = [number, number];
 
 export interface GriddedRasterProduct {
@@ -50,6 +56,14 @@ export interface GriddedRasterProduct {
   legendTemplate?: string;
   manifestTemplate?: string;
   pointTemplate?: string;
+}
+
+export interface TilePointValueRequest {
+  // The product's point_url_template, with {datetime}, {lat} and {lon} tokens.
+  pointTemplate: string;
+  datetime: string;
+  lat: number;
+  lon: number;
 }
 
 export interface TilePointVariableValue {

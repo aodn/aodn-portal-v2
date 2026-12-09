@@ -1,4 +1,5 @@
 import { SearchKeys } from "@/components/search/constants";
+import { pageDefault } from "@/components/common/constants";
 import { CONTRIBUTORS } from "@/pages/landing-page/features/partners/constants";
 import news1 from "@/assets/images/news1.webp";
 import news1Card from "@/assets/images/news1-card-400.webp";
@@ -41,9 +42,11 @@ export interface NewsCardData {
   imageSrcSet: string;
   description: string;
   title: string;
+  uuid: string;
   link: string;
 }
-export const NEWS_CARDS_DATA: NewsCardData[] = [
+
+const FEATURED_DATASETS: Omit<NewsCardData, "link">[] = [
   {
     id: 1,
     tab: SearchKeys.IMOS,
@@ -52,7 +55,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     image: news1,
     imageSrcSet: `${news1Card} 400w, ${news1} 600w`,
     title: "Satellite Altimetry Calibration and Validation",
-    link: `${window.location.origin}/details/78d588ed-79dd-47e2-b806-d39025194e7e?tab=summary`,
+    uuid: "78d588ed-79dd-47e2-b806-d39025194e7e",
   },
   {
     id: 2,
@@ -62,7 +65,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     image: news2,
     imageSrcSet: `${news2Card} 400w, ${news2} 410w`,
     title: " Wave buoys Observations - Australia - near real-time",
-    link: `${window.location.origin}/details/b299cdcd-3dee-48aa-abdd-e0fcdbb9cadc?tab=summary`,
+    uuid: "b299cdcd-3dee-48aa-abdd-e0fcdbb9cadc",
   },
   {
     id: 3,
@@ -72,7 +75,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     image: news3,
     imageSrcSet: `${news3Card} 400w, ${news3} 373w`,
     title: "Fisheries vessels real-time data collection",
-    link: `${window.location.origin}/details/bdb84466-dc53-49ad-a60f-83d9fa0baed5?tab=summary`,
+    uuid: "bdb84466-dc53-49ad-a60f-83d9fa0baed5",
   },
   {
     id: 4,
@@ -83,7 +86,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     imageSrcSet: `${aims1Card} 400w, ${aims1} 600w`,
     title:
       "Northern Australia Automated Marine Weather and Oceanographic Stations",
-    link: `${window.location.origin}/details/0887cb5b-b443-4e08-a169-038208109466?tab=summary`,
+    uuid: "0887cb5b-b443-4e08-a169-038208109466",
   },
   {
     id: 5,
@@ -94,7 +97,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     imageSrcSet: `${aims2Card} 400w, ${aims2} 600w`,
     title:
       "AIMS Sea Water Temperature Observing System (AIMS Temperature Logger Program)",
-    link: `${window.location.origin}/details/4a12a8c0-c573-11dc-b99b-00008a07204e?tab=summary`,
+    uuid: "4a12a8c0-c573-11dc-b99b-00008a07204e",
   },
   {
     id: 6,
@@ -104,7 +107,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     image: aims3,
     imageSrcSet: `${aims3Card} 400w, ${aims3} 600w`,
     title: "Microdebris contamination in Australian coastal and marine waters",
-    link: `${window.location.origin}/details/fd3d74b0-0234-4864-bbc6-751c44e41f5e?tab=summary`,
+    uuid: "fd3d74b0-0234-4864-bbc6-751c44e41f5e",
   },
   {
     id: 7,
@@ -114,7 +117,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     image: wamsi1,
     imageSrcSet: `${wamsi1Card} 400w, ${wamsi1} 600w`,
     title: "WAMSI Westport Marine Science Program",
-    link: `${window.location.origin}/details/bf3bdbd7-7058-429a-b8ab-0f2ac2cbcf85?tab=summary`,
+    uuid: "bf3bdbd7-7058-429a-b8ab-0f2ac2cbcf85",
   },
   {
     id: 8,
@@ -125,7 +128,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     imageSrcSet: `${wamsi2Card} 400w, ${wamsi2} 600w`,
     title:
       "The role of rivers and estuaries in sustaining marine productivity in the Kimberley",
-    link: `${window.location.origin}/details/fc8bbadc-3242-06db-e043-08114f8c34f5?tab=summary`,
+    uuid: "fc8bbadc-3242-06db-e043-08114f8c34f5",
   },
   {
     id: 9,
@@ -136,7 +139,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     imageSrcSet: `${wamsi3Card} 400w, ${wamsi3} 600w`,
     title:
       "Characterisation of Geomorphology and Sedimentology in Ningaloo Marine Park",
-    link: `${window.location.origin}/details/67984a64-c5bd-485d-8ace-7b0b22806ffa?tab=summary`,
+    uuid: "67984a64-c5bd-485d-8ace-7b0b22806ffa",
   },
   {
     id: 10,
@@ -147,7 +150,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     imageSrcSet: `${eatlas1Card} 400w, ${eatlas1} 600w`,
     title:
       "Gulf of Carpentaria Mangrove Aerial Shoreline Surveys 2017 & 2019 (NESP TWQ 4.13, JCU)",
-    link: `${window.location.origin}/details/2d71917c-dbd6-4c28-b3c7-918fd0b8c0d9?tab=summary`,
+    uuid: "2d71917c-dbd6-4c28-b3c7-918fd0b8c0d9",
   },
   {
     id: 11,
@@ -158,7 +161,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     imageSrcSet: `${eatlas2Card} 400w, ${eatlas2} 600w`,
     title:
       "North Australia Sentinel 2 Satellite Composite Imagery (NESP MaC 3.17, AIMS)",
-    link: `${window.location.origin}/details/c38d2227-25c0-4d1e-adbc-bddb4aac1929?tab=summary`,
+    uuid: "c38d2227-25c0-4d1e-adbc-bddb4aac1929",
   },
   {
     id: 12,
@@ -169,7 +172,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     imageSrcSet: `${eatlas3Card} 400w, ${eatlas3} 600w`,
     title:
       "Four Decades of Seagrass Data from Torres Strait and Gulf of Carpentaria (NESP MaC 1.13, TropWATER JCU)",
-    link: `${window.location.origin}/details/d9a67694-d803-46ca-8f4b-63fc12d51bd1?tab=summary`,
+    uuid: "d9a67694-d803-46ca-8f4b-63fc12d51bd1",
   },
   {
     id: 13,
@@ -180,7 +183,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     imageSrcSet: `${ga1Card} 400w, ${ga1} 600w`,
     title:
       "AusBathyTopo 250m (Australia) 2026 Grid: A national-scale depth and elevation dataset and derived terrain variables",
-    link: `${window.location.origin}/details/7ff1f558-8ef4-427b-9696-007b76aab2c6?tab=summary`,
+    uuid: "7ff1f558-8ef4-427b-9696-007b76aab2c6",
   },
   {
     id: 15,
@@ -191,7 +194,7 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     imageSrcSet: `${ga3Card} 400w, ${ga3} 600w`,
     title:
       "AusBathyTopo 30m (Perth) 2026 Grid - A regional-scale depth and elevation dataset and derived terrain variables",
-    link: `${window.location.origin}/details/61a348f7-077f-476a-b8a2-b8e3feb2a304?tab=summary`,
+    uuid: "61a348f7-077f-476a-b8a2-b8e3feb2a304",
   },
   {
     id: 14,
@@ -201,9 +204,16 @@ export const NEWS_CARDS_DATA: NewsCardData[] = [
     image: ga2,
     imageSrcSet: `${ga2Card} 400w, ${ga2} 600w`,
     title: "Marine Sediments (MARS) Database",
-    link: `${window.location.origin}/details/a05f7892-eef2-7506-e044-00144fdd4fa6?tab=summary`,
+    uuid: "a05f7892-eef2-7506-e044-00144fdd4fa6",
   },
 ];
+
+export const NEWS_CARDS_DATA: NewsCardData[] = FEATURED_DATASETS.map(
+  (card) => ({
+    ...card,
+    link: `${window.location.origin}${pageDefault.details}/${card.uuid}?tab=summary`,
+  })
+);
 
 // Cards of one tab; an empty list means the tab has no content yet
 export const getNewsCards = (

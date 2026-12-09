@@ -155,8 +155,8 @@ describe("GriddedRasterLayer", () => {
     };
   });
 
-  it("adds a raster source and the layer through addDataLayer, not map.addLayer", () => {
-    const spy = vi.spyOn(layerOrder, "addDataLayer");
+  it("adds a raster source and the layer through addRasterDataLayer, not map.addLayer", () => {
+    const spy = vi.spyOn(layerOrder, "addRasterDataLayer");
     renderLayer();
 
     expect(mockMap.addSource).toHaveBeenCalledTimes(1);
@@ -169,7 +169,7 @@ describe("GriddedRasterLayer", () => {
         maxzoom: GRIDDED_RASTER_MAX_ZOOM,
       })
     );
-    // addDataLayer keeps the raster below overlays and gl-draw; calling
+    // addRasterDataLayer keeps the raster below base labels, overlays and gl-draw; calling
     // map.addLayer directly would paint over them.
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy.mock.calls[0][1]).toEqual(

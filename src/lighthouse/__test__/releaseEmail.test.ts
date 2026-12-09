@@ -47,7 +47,7 @@ test.each(["PASS", "FAIL"] as const)(
     expect(email.text).toContain(input.artifactUrl);
     expect(email.text).toContain(input.reportMarkdown);
     expect(email.recipients).toEqual(QA_EMAIL_RECIPIENTS);
-    expect(email.recipients).toHaveLength(5);
+    expect(email.recipients).toHaveLength(6);
   }
 );
 
@@ -88,6 +88,18 @@ test("report content is escaped in HTML email", () => {
   expect(email.html).toContain("&amp;");
 });
 
+test("HTML email renders the report markdown with links", () => {
+  const email = buildReleaseEmail({
+    ...input,
+    reportMarkdown: "| Page | Status |\n| --- | --- |\n| landing | **FAIL** |",
+  });
+  expect(email.html).toContain("<table");
+  expect(email.html).toContain('<strong style="color:#cf222e">FAIL</strong>');
+  expect(email.html).toContain(`<a href="${input.runUrl}"`);
+  expect(email.html).toContain(`<a href="${input.artifactUrl}"`);
+  expect(email.html).not.toContain("| --- |");
+});
+
 test("explicit recipients override the QA list without changing the preserved defaults", () => {
   const email = buildReleaseEmail({
     ...input,
@@ -96,7 +108,7 @@ test("explicit recipients override the QA list without changing the preserved de
   expect(email.recipients).toEqual([
     { name: "test@example.org", address: "test@example.org" },
   ]);
-  expect(QA_EMAIL_RECIPIENTS).toHaveLength(5);
+  expect(QA_EMAIL_RECIPIENTS).toHaveLength(6);
   expect(
     QA_EMAIL_RECIPIENTS.some(({ address }) => address === "test@example.org")
   ).toBe(false);

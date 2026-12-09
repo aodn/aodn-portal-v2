@@ -12,12 +12,12 @@ import {
 } from "../components/map/mapbox/constants";
 import MapboxDraw from "@mapbox/mapbox-gl-draw";
 
-/** Keep string literals here so MapUtils does not import the DrawRect React module. */
+/** Keep string literals here so MapUtils does not import the SpatialSelectionTool React module. */
 const DRAW_RECTANGLE_MODE = "draw_rectangle";
 const DRAW_POLYGON_MODE = "draw_polygon";
 
 /**
- * Flag set on the map instance by {@link setMapDrawInteractionActive} (DrawRect).
+ * Flag set on the map instance by {@link setMapDrawInteractionActive} (SpatialSelectionTool).
  * Preferred over control inspection: more reliable when `instanceof MapboxDraw`
  * fails across bundle copies, or `getMode()` is briefly unavailable.
  */
@@ -25,7 +25,7 @@ export const MAP_DRAW_INTERACTION_FLAG = "__aodnDrawInteractionActive";
 
 /**
  * Publish whether bbox/polygon draw (or edit/selection) should suppress data popups.
- * Called from DrawRect when mode/selection changes.
+ * Called from SpatialSelectionTool when mode/selection changes.
  */
 export const setMapDrawInteractionActive = (
   map: MapboxMap | null | undefined,
@@ -295,7 +295,7 @@ const findMapboxDrawControl = (map: MapboxMap): DrawLikeControl | undefined => {
  *
  * Popups resume in idle `simple_select` with nothing selected.
  *
- * Prefers the flag published by DrawRect; falls back to inspecting the control.
+ * Prefers the flag published by SpatialSelectionTool; falls back to inspecting the control.
  */
 export const isMapDrawModeActive = (
   map: MapboxMap | null | undefined
@@ -307,7 +307,7 @@ export const isMapDrawModeActive = (
   ];
   if (flagged === true) return true;
   if (flagged === false) {
-    // Explicit idle from DrawRect — still fall through to control check so
+    // Explicit idle from SpatialSelectionTool — still fall through to control check so
     // transient races (flag cleared slightly early) can re-detect selection.
   }
 

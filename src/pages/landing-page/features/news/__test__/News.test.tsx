@@ -1,5 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { userEvent } from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -12,6 +22,7 @@ import {
   NewsCardData,
 } from "@/pages/landing-page/features/news/constants";
 import News from "@/pages/landing-page/features/news/News";
+import { server } from "@/__mocks__/server";
 
 const imosCard: NewsCardData = {
   ...NEWS_CARDS_DATA[0],
@@ -26,26 +37,49 @@ const aadCard: NewsCardData = {
   title: "AAD test card",
 };
 
-const renderNews = (url = "/", cards?: NewsCardData[]) =>
-  render(
-    <Provider store={store}>
-      <ThemeProvider theme={portalTheme}>
-        <MemoryRouter initialEntries={[url]}>
-          <News cards={cards} />
-        </MemoryRouter>
-      </ThemeProvider>
-    </Provider>
+// The status lookup of the featured datasets, answered per test
+const mockStatuses = (statuses: Record<string, string>) =>
+  server.use(
+    http.get("*/api/v1/ogc/collections", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      expect(params.get("properties")).toBe("id,status");
+      return HttpResponse.json({
+        collections: Object.entries(statuses)
+          .filter(([id]) => params.get("filter")?.includes(`'${id}'`))
+          .map(([id, status]) => ({ id, properties: { status } })),
+        links: [],
+        total: 0,
+        search_after: [],
+      });
+    })
   );
+
+const newsTree = (url = "/", cards?: NewsCardData[]) => (
+  <Provider store={store}>
+    <ThemeProvider theme={portalTheme}>
+      <MemoryRouter initialEntries={[url]}>
+        <News cards={cards} />
+      </MemoryRouter>
+    </ThemeProvider>
+  </Provider>
+);
+
+const renderNews = (url = "/", cards?: NewsCardData[]) =>
+  render(newsTree(url, cards));
 
 const getPill = (label: string) =>
   screen.getByRole("button", { name: new RegExp(`^${label}$`) });
 
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  mockStatuses({});
 });
 afterEach(() => {
   cleanup();
+  server.resetHandlers();
 });
+afterAll(() => server.close());
 
 describe("News", () => {
   it("shows a pill for IMOS and every contributor", () => {
@@ -85,12 +119,9 @@ describe("News", () => {
     expect(screen.getAllByRole("button", { current: true })).toHaveLength(1);
   });
 
-  it("scrolls to the section only for a featured tab with cards", () => {
-    renderNews("/?featured=AIMS", [imosCard, aadCard]);
-    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
-    cleanup();
+  it("does not scroll to the section for a featured tab", () => {
     renderNews("/?featured=AAD", [imosCard, aadCard]);
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledOnce();
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("does not show the select organisation prompt", () => {
@@ -106,5 +137,68 @@ describe("News", () => {
     expect(
       screen.queryByRole("button", { name: "More datasets" })
     ).not.toBeInTheDocument();
+  });
+
+  it("labels each card with its dataset's status", async () => {
+    const ongoingCard: NewsCardData = {
+      ...imosCard,
+      id: 3,
+      title: "Ongoing card",
+      uuid: "ongoing-uuid",
+    };
+    const completedCard: NewsCardData = {
+      ...imosCard,
+      id: 4,
+      title: "Completed card",
+      uuid: "completed-uuid",
+    };
+    const unknownCard: NewsCardData = {
+      ...imosCard,
+      id: 5,
+      title: "Unknown card",
+      uuid: "unknown-uuid",
+    };
+    mockStatuses({
+      "ongoing-uuid": "onGoing",
+      "completed-uuid": "completed",
+      "unknown-uuid": "",
+    });
+    renderNews("/", [ongoingCard, completedCard, unknownCard]);
+
+    expect(await screen.findByText("Completed")).toBeInTheDocument();
+    expect(screen.getAllByText("Ongoing")).toHaveLength(1);
+    expect(screen.queryByText(/on going/i)).not.toBeInTheDocument();
+  });
+
+  it("drops the statuses of earlier cards when a new lookup fails", async () => {
+    const card: NewsCardData = {
+      ...imosCard,
+      id: 7,
+      title: "Reused card",
+      uuid: "reused-uuid",
+    };
+    const newCard: NewsCardData = {
+      ...imosCard,
+      id: 8,
+      title: "New card",
+      uuid: "new-uuid",
+    };
+    mockStatuses({ "reused-uuid": "completed" });
+    const { rerender } = renderNews("/", [card]);
+    expect(await screen.findByText("Completed")).toBeInTheDocument();
+
+    let failures = 0;
+    server.use(
+      http.get("*/api/v1/ogc/collections", () => {
+        failures += 1;
+        return new HttpResponse(null, { status: 503 });
+      })
+    );
+    rerender(newsTree("/", [card, newCard]));
+
+    // Hidden while the new lookup is pending, and after it gives up
+    expect(screen.queryByText("Completed")).not.toBeInTheDocument();
+    await waitFor(() => expect(failures).toBe(3), { timeout: 3000 });
+    expect(screen.queryByText("Completed")).not.toBeInTheDocument();
   });
 });

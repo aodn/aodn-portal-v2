@@ -2,7 +2,6 @@ import {
   Dispatch,
   FC,
   SetStateAction,
-  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -15,7 +14,7 @@ import { LayerBasicType, LayerSelectable } from "../Layers";
 import { mergeWithDefaults } from "@/utils/ObjectUtils";
 import { formatToUrl } from "@/utils/UrlUtils";
 import { MapDefaultConfig, MapEventEnum } from "../../constants";
-import { addDataLayer } from "../../layerOrder";
+import { addRasterDataLayer } from "../../layerOrder";
 import { Position } from "geojson";
 import { TestHelper } from "../../../../common/test/helper";
 import {
@@ -38,6 +37,7 @@ import {
   fetchGeoServerMapFeature,
   fetchGeoServerMapFields,
   fetchGeoServerMapLayers,
+  WithApiOptions,
 } from "@/app/store/searchReducer";
 import { CardContent, Typography } from "@mui/material";
 import { createRoot, Root } from "react-dom/client";
@@ -405,7 +405,7 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
       if (isWMSAvailable) {
         // Add the raster layer, do not add any fitBounds here, it makes the map animate strange. Control it at map level
         if (map && !map.getLayer(titleLayerId)) {
-          addDataLayer(map, {
+          addRasterDataLayer(map, {
             id: titleLayerId,
             type: "raster",
             source: sourceLayerId,
@@ -647,16 +647,20 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
       setDiscreteTimeSliderValues?.(undefined);
       const layerName = getWmsLayerNames(collection)?.[0] || "";
 
-      const wmsFieldsRequest: MapFeatureRequest = {
+      const wmsFieldsRequest: WithApiOptions<MapFeatureRequest> = {
         // We don't pass layername here because we want to get all the fields for all wfs links in the collection
         uuid: collection.id,
         enableGeoServerWhiteList: enableGeoServerWhiteList,
+        // A 500 here marks WMS as unavailable, so fail fast instead of using
+        // the default 10 retries with exponential back-off
+        retries: 2,
       };
 
       if (layerName && layerName.trim().length > 0) {
         // We don't pass layername here because we want to get all the fields for all wms links in the collection
-        const wmsLayersRequest: MapFeatureRequest = {
+        const wmsLayersRequest: WithApiOptions<MapFeatureRequest> = {
           uuid: collection.id,
+          retries: 2,
         };
 
         // Cancel in progress search if exist
@@ -700,7 +704,10 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
                   handleWmsLayerChange(
                     formWmsLayerOptions(layersFromGeoserver)[0].value || ""
                   );
-                } else if (error.statusCode === HttpStatusCode.Unauthorized) {
+                } else if (
+                  error.statusCode === HttpStatusCode.Unauthorized ||
+                  error.statusCode === HttpStatusCode.InternalServerError
+                ) {
                   // If is not allowed likely due to whitelist, we should set the wms not support to block display WMS layer
                   onWMSAvailabilityChange?.(false);
                 } else {
@@ -729,19 +736,17 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
         setMapLoading?.(undefined);
       }
     };
-    startTransition(() => {
-      const layerName = getWmsLayerNames(collection)?.[0] || "";
-      if (layerName && layerName.trim().length > 0) {
-        setIsFetchingWmsLayers(true);
-        onWMSAvailabilityChange?.(true); // Show the loading status again
+    const layerName = getWmsLayerNames(collection)?.[0] || "";
+    if (layerName && layerName.trim().length > 0) {
+      setIsFetchingWmsLayers(true);
+      onWMSAvailabilityChange?.(true); // Show the loading status again
 
-        fetchLayers();
-      } else {
-        setIsFetchingWmsLayers(false);
-        onWMSAvailabilityChange?.(false);
-        setMapLoading?.(undefined);
-      }
-    });
+      fetchLayers();
+    } else {
+      setIsFetchingWmsLayers(false);
+      onWMSAvailabilityChange?.(false);
+      setMapLoading?.(undefined);
+    }
   }, [
     collection,
     dispatch,

@@ -2,7 +2,6 @@ import {
   ChangeEvent,
   FC,
   memo,
-  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -370,29 +369,26 @@ const DateRangeFilter: FC<DateRangeFilterProps> = memo(() => {
 
   // Listen to redux dateTimeFilterRange to initialize local states
   useEffect(() => {
-    // Avoid eslint error on set state in useEffect
-    startTransition(() => {
-      if (dateTimeFilterRange) {
-        const fallbackMin = fallbackStart;
-        const fallbackMax = dayjsToUnixMs(toUtcEndOfDay(initialMaxDate));
-        const newMinDate = unixMsToAppDayjs(
-          dateTimeFilterRange.start ?? fallbackMin
-        );
-        const newMaxDate = unixMsToAppDayjs(
-          dateTimeFilterRange.end ?? fallbackMax
-        );
+    if (dateTimeFilterRange) {
+      const fallbackMin = fallbackStart;
+      const fallbackMax = dayjsToUnixMs(toUtcEndOfDay(initialMaxDate));
+      const newMinDate = unixMsToAppDayjs(
+        dateTimeFilterRange.start ?? fallbackMin
+      );
+      const newMaxDate = unixMsToAppDayjs(
+        dateTimeFilterRange.end ?? fallbackMax
+      );
 
-        setValue([
-          dateTimeFilterRange.start ?? fallbackMin,
-          dateTimeFilterRange.end ?? fallbackMax,
-        ]);
-        setSelectedOption(determineSelectedOption(newMinDate, newMaxDate));
-      } else {
-        // Reset to initial state when dateTimeFilterRange is null or undefined
-        setValue([defaultStart, dayjsToUnixMs(toUtcEndOfDay(initialMaxDate))]);
-        setSelectedOption(DateRangeOptionValues.Custom);
-      }
-    });
+      setValue([
+        dateTimeFilterRange.start ?? fallbackMin,
+        dateTimeFilterRange.end ?? fallbackMax,
+      ]);
+      setSelectedOption(determineSelectedOption(newMinDate, newMaxDate));
+    } else {
+      // Reset to initial state when dateTimeFilterRange is null or undefined
+      setValue([defaultStart, dayjsToUnixMs(toUtcEndOfDay(initialMaxDate))]);
+      setSelectedOption(DateRangeOptionValues.Custom);
+    }
   }, [
     dateTimeFilterRange,
     defaultStart,

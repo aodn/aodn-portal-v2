@@ -1,7 +1,6 @@
 import React, {
   FC,
   SyntheticEvent,
-  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -48,7 +47,9 @@ import DisplayCoordinate from "../map/mapbox/controls/DisplayCoordinate";
 import MenuControlGroup from "../map/mapbox/controls/menu/MenuControlGroup";
 import BaseMapSwitcher from "../map/mapbox/controls/menu/BaseMapSwitcher";
 import MenuControl from "../map/mapbox/controls/menu/MenuControl";
-import DrawRect from "../map/mapbox/controls/menu/DrawRect";
+import SpatialSelectionTool, {
+  SelectionFeature,
+} from "@/components/map/mapbox/controls/menu/SpatialSelectionTool";
 import ResetSelections from "../map/mapbox/controls/menu/ResetSelections";
 import {
   cssFontFamilyToMapboxTextFont,
@@ -443,12 +444,11 @@ const LocationFilter: FC<LocationFilterProps> = () => {
   );
 
   const handleFeaturesChange = useCallback(
-    (
-      newFeatures: Feature<Polygon | MultiPolygon>[],
-      removeFeature: (id: string) => void
-    ) => {
+    (newFeatures: SelectionFeature[], removeFeature: (id: string) => void) => {
       removeFeatureRef.current = removeFeature;
-      const validFeatures = newFeatures.filter(isValidPolygonFeature);
+      const validFeatures = newFeatures.filter(
+        isValidPolygonFeature
+      ) as Feature<Polygon | MultiPolygon>[];
       setDrawFeatures(validFeatures);
 
       if (validFeatures.length === 0) {
@@ -599,31 +599,29 @@ const LocationFilter: FC<LocationFilterProps> = () => {
   ]);
 
   useEffect(() => {
-    startTransition(() => {
-      // Sync static areas
-      const staticAreas = componentParam.staticAreas || [];
-      const parks = new Set<string>();
-      const ecoregions = new Set<string>();
-      const coralAtlas = new Set<string>();
+    // Sync static areas
+    const staticAreas = componentParam.staticAreas || [];
+    const parks = new Set<string>();
+    const ecoregions = new Set<string>();
+    const coralAtlas = new Set<string>();
 
-      staticAreas.forEach((area) => {
-        if (area.boundaryName === BoundaryName.AUSTRALIAN_MARINE_PARKS) {
-          parks.add("" + area.value);
-        } else if (area.boundaryName === BoundaryName.MEOW) {
-          ecoregions.add("" + area.value);
-        } else if (area.boundaryName === BoundaryName.CORAL_ATLAS) {
-          coralAtlas.add("" + area.value);
-        }
-      });
-
-      setSelectedMarineParkValues(parks);
-      setSelectedMarineEcoregionValues(ecoregions);
-      setSelectedAllenCoralAtlasValues(coralAtlas);
-
-      // Sync drawn features
-      const drawn = componentParam.polygon?.properties?.drawFeatures || [];
-      setDrawFeatures(drawn);
+    staticAreas.forEach((area) => {
+      if (area.boundaryName === BoundaryName.AUSTRALIAN_MARINE_PARKS) {
+        parks.add("" + area.value);
+      } else if (area.boundaryName === BoundaryName.MEOW) {
+        ecoregions.add("" + area.value);
+      } else if (area.boundaryName === BoundaryName.CORAL_ATLAS) {
+        coralAtlas.add("" + area.value);
+      }
     });
+
+    setSelectedMarineParkValues(parks);
+    setSelectedMarineEcoregionValues(ecoregions);
+    setSelectedAllenCoralAtlasValues(coralAtlas);
+
+    // Sync drawn features
+    const drawn = componentParam.polygon?.properties?.drawFeatures || [];
+    setDrawFeatures(drawn);
   }, [componentParam.staticAreas, componentParam.polygon]);
 
   if (marineParkOptions.length === 0) {
@@ -779,7 +777,7 @@ const LocationFilter: FC<LocationFilterProps> = () => {
                   <MenuControl menu={<BaseMapSwitcher />} />
                   <MenuControl
                     menu={
-                      <DrawRect
+                      <SpatialSelectionTool
                         features={drawFeatures}
                         onChangeFeatures={handleFeaturesChange}
                       />

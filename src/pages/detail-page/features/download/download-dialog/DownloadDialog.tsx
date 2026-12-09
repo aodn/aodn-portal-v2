@@ -101,7 +101,7 @@ const DownloadDialog = ({
   }, [isOpen]);
 
   // Show the section only when there is something visible inside it
-  // (bbox / polygon / date range) and supported for the current map layer.
+  // (bbox / polygon / point / date range) and supported for the current map layer.
   const shouldShowSubsetConditions =
     hasDownloadConditions &&
     subsettingSelectionCount >= 1 &&
@@ -109,6 +109,7 @@ const DownloadDialog = ({
       (c) =>
         (c.type === DownloadConditionType.BBOX ||
           c.type === DownloadConditionType.POLYGON ||
+          c.type === DownloadConditionType.POINT ||
           c.type === DownloadConditionType.DATE_RANGE) &&
         c.support(supportCtx)
     );

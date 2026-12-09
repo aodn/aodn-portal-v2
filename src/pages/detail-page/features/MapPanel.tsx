@@ -1,20 +1,19 @@
-import React, {
-  FC,
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Box, useTheme } from "@mui/material";
 import { borderRadius, padding } from "@/styles/constants";
 import { useDetailPageContext } from "../context/detail-page-context";
 import Controls from "../../../components/map/mapbox/controls/Controls";
 import NavigationControl from "../../../components/map/mapbox/controls/NavigationControl";
 import ScaleControl from "../../../components/map/mapbox/controls/ScaleControl";
-import MapBox, { BaseMapPreference } from "../../../components/map/mapbox/Map";
+import MapBox, {
+  BaseMapPreference,
+  getInitialStyle,
+  isDarkBaseMap,
+} from "../../../components/map/mapbox/Map";
 import Layers from "../../../components/map/mapbox/layers/Layers";
-import DrawRect from "../../../components/map/mapbox/controls/menu/DrawRect";
+import SpatialSelectionTool, {
+  SelectionFeature,
+} from "@/components/map/mapbox/controls/menu/SpatialSelectionTool";
 import { LngLatBounds, MapEvent } from "mapbox-gl";
 import BaseMapSwitcher from "../../../components/map/mapbox/controls/menu/BaseMapSwitcher";
 import MenuControl from "../../../components/map/mapbox/controls/menu/MenuControl";
@@ -25,17 +24,18 @@ import {
   BBoxCondition,
   DateRangeCondition,
   DownloadConditionType,
+  PointCondition,
   PolygonCondition,
   SubsettingType,
 } from "../context/DownloadDefinitions";
 import { DownloadServiceType } from "@/app/store/datasetEnums";
-import { isValidPolygonFeature } from "@/utils/GeoJsonUtils";
+import { isValidSelectionFeature } from "@/utils/GeoJsonUtils";
 import {
   hasResettableDownloadConditions,
   resetDownloadConditions,
 } from "@/utils/DownloadConditionUtils";
 import { dateDefault } from "@/components/common/constants";
-import { Feature, MultiPolygon, Polygon } from "geojson";
+import { Feature, Point, Polygon } from "geojson";
 import DisplayCoordinate from "../../../components/map/mapbox/controls/DisplayCoordinate";
 import GeoServerLayer, {
   Dimension,
@@ -70,9 +70,11 @@ import {
   OGCCollection,
 } from "@/app/store/OGCCollectionDefinitions";
 import PMTilesHexLayer from "@/components/map/mapbox/layers/pmtiles/PMTilesLayer";
+import PMTilesLegend from "./PMTilesLegend";
 import {
   metadataRangeToDayjs,
   type PMTilesMetadata,
+  type BaseMapTone,
 } from "@/components/map/mapbox/layers/pmtiles/Common";
 import GriddedRasterLayer from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/GriddedRasterLayer";
 import useGriddedRasterLayer from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/useGriddedRasterLayer";
@@ -209,6 +211,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
     selectedWmsLayer,
     setSelectedWmsLayer,
     downloadService,
+    originalNetcdfsCoverage,
     selectedCoKey,
     setSelectedCoKey,
     selectionGeneration,
@@ -222,6 +225,11 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
     undefined
   );
   const isSupportPMTiles = pmtilesSupport ?? false;
+  // Selected base map; dark imagery maps get the dark PMTiles colours
+  const [baseMapId, setBaseMapId] = useState<string>(
+    () => getInitialStyle(DETAIL_BASE_MAP).id
+  );
+  const pmtilesTone: BaseMapTone = isDarkBaseMap(baseMapId) ? "dark" : "light";
   const isPMTilesLoading = pmtilesSupport === undefined;
 
   const [mapLayerConfig, setMapLayerConfig] = useState<
@@ -316,7 +324,13 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
         ? metadataRangeToDayjs(pmtilesPeriodRange)
         : null;
 
-    if (pmtilesDayjs) {
+    // Original NetCDFs: the first and last day of the files
+    const filesTimeRange = originalNetcdfsCoverage?.timeRange;
+
+    if (filesTimeRange) {
+      start = filesTimeRange.min;
+      end = filesTimeRange.max;
+    } else if (pmtilesDayjs) {
       start = pmtilesDayjs.minDate;
       end = pmtilesDayjs.maxDate;
     } else {
@@ -339,23 +353,22 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
     isWMSAvailable,
     selectedMapLayerId,
     pmtilesPeriodRange,
+    originalNetcdfsCoverage,
   ]);
 
   useEffect(() => {
-    startTransition(() => {
-      setMapLayerConfig(
-        buildMapLayerConfig(
-          collection,
-          isWMSAvailable,
-          hasSpatialExtent,
-          isSupportPMTiles,
-          lastSelectedMapLayer,
-          hasGriddedProducts,
-          isGriddedProductsLoading,
-          isPMTilesLoading
-        )
-      );
-    });
+    setMapLayerConfig(
+      buildMapLayerConfig(
+        collection,
+        isWMSAvailable,
+        hasSpatialExtent,
+        isSupportPMTiles,
+        lastSelectedMapLayer,
+        hasGriddedProducts,
+        isGriddedProductsLoading,
+        isPMTilesLoading
+      )
+    );
   }, [
     collection,
     isWMSAvailable,
@@ -399,7 +412,11 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
       (condition) => condition.type === DownloadConditionType.POLYGON
     ) as PolygonCondition[];
 
-    const features: Feature<Polygon>[] = [];
+    const existingPointConditions = downloadConditions.filter(
+      (condition) => condition.type === DownloadConditionType.POINT
+    ) as PointCondition[];
+
+    const features: Feature<Polygon | Point>[] = [];
 
     existingBboxConditions.forEach((condition) => {
       const [west, south, east, north] = condition.bbox;
@@ -441,6 +458,18 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
       });
     });
 
+    existingPointConditions.forEach((condition) => {
+      features.push({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: condition.point },
+        id: condition.id,
+        properties: {
+          selectionType: "point",
+          selectionOrder: condition.selectionOrder,
+        },
+      });
+    });
+
     return features.sort(
       (a, b) =>
         (a.properties?.selectionOrder ?? Number.MAX_SAFE_INTEGER) -
@@ -450,16 +479,14 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
 
   // Snap the single-time thumb onto a real mark once discrete times load.
   useEffect(() => {
-    startTransition(() => {
-      if (!discreteTimeSliderValues || !selectedWmsLayer) return;
-      const times = discreteTimeSliderValues.get(selectedWmsLayer);
-      if (!times?.length) return;
-      if (!times.includes(datePointValue)) {
-        // GeoServerLayer sorts `times`, so the last one is the newest date.
-        // The slider falls back to the same date.
-        setDatePointValue(times[times.length - 1]);
-      }
-    });
+    if (!discreteTimeSliderValues || !selectedWmsLayer) return;
+    const times = discreteTimeSliderValues.get(selectedWmsLayer);
+    if (!times?.length) return;
+    if (!times.includes(datePointValue)) {
+      // GeoServerLayer sorts `times`, so the last one is the newest date.
+      // The slider falls back to the same date.
+      setDatePointValue(times[times.length - 1]);
+    }
   }, [datePointValue, discreteTimeSliderValues, selectedWmsLayer]);
 
   const geoServerLayerConfig = useMemo(() => {
@@ -525,6 +552,8 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
         downloadService !== DownloadServiceType.Unavailable,
       hasCloudOptimisedData,
       griddedRasterHasDates: hasGriddedDates,
+      originalNetcdfsHasTime: originalNetcdfsCoverage?.hasTime ?? null,
+      originalNetcdfsHasSpatial: originalNetcdfsCoverage?.hasSpatial ?? null,
     });
   }, [
     selectedMapLayerId,
@@ -537,6 +566,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
     minDateStamp,
     maxDateStamp,
     hasGriddedDates,
+    originalNetcdfsCoverage,
     setMapSubsettingCapabilities,
   ]);
 
@@ -623,20 +653,23 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
   );
 
   const handleFeaturesChange = useCallback(
-    (
-      newFeatures: Feature<Polygon | MultiPolygon>[],
-      removeFeature: (id: string) => void
-    ) => {
+    (newFeatures: SelectionFeature[], removeFeature: (id: string) => void) => {
       const bboxConditions: BBoxCondition[] = [];
       const polygonConditions: PolygonCondition[] = [];
-      const validFeatures = newFeatures.filter(isValidPolygonFeature);
+      const pointConditions: PointCondition[] = [];
+      const validFeatures = newFeatures.filter(isValidSelectionFeature);
 
       validFeatures.forEach((feature, index) => {
         const id = String(feature.id);
         const selectionType = feature.properties?.selectionType || "bbox";
         const removeCallback = () => removeFeature(id);
 
-        if (selectionType === "polygon") {
+        if (feature.geometry.type === "Point") {
+          const [lon, lat] = feature.geometry.coordinates;
+          pointConditions.push(
+            new PointCondition(id, [lon, lat], removeCallback, index)
+          );
+        } else if (selectionType === "polygon") {
           const coords = feature.geometry.coordinates[0];
           if (coords && coords.length >= 4) {
             const vertices =
@@ -673,6 +706,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
         DownloadConditionType.POLYGON,
         polygonConditions
       );
+      getAndSetDownloadConditions(DownloadConditionType.POINT, pointConditions);
     },
     [getAndSetDownloadConditions]
   );
@@ -691,6 +725,9 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
   const showWmsLegend =
     mapLayerConfig.filter((m) => m?.selected)?.[0]?.id === LayerName.GeoServer;
 
+  const showPmtilesLegend =
+    isSupportPMTiles && selectedMapLayerId === LayerName.PMTiles;
+
   const showGriddedRasterLegend =
     mapLayerConfig.filter((m) => m?.selected)?.[0]?.id ===
       LayerName.GriddedRaster && !!griddedLegend.legendUrl;
@@ -701,7 +738,10 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
         sx={{
           width: "100%",
           mt: padding.large,
-          mb: showWmsLegend || showGriddedRasterLegend ? 0 : padding.large,
+          mb:
+            showWmsLegend || showGriddedRasterLegend || showPmtilesLegend
+              ? 0
+              : padding.large,
           borderRadius: borderRadius.small,
           boxShadow: theme.shadows[1],
           // Visible so the date-slider value label can extend past the rail.
@@ -754,7 +794,12 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
               <DisplayCoordinate />
               <MenuControlGroup>
                 <MenuControl
-                  menu={<BaseMapSwitcher baseMap={DETAIL_BASE_MAP} />}
+                  menu={
+                    <BaseMapSwitcher
+                      baseMap={DETAIL_BASE_MAP}
+                      onChange={setBaseMapId}
+                    />
+                  }
                 />
                 <MenuControl
                   menu={
@@ -791,9 +836,10 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
                 <MenuControl
                   visible={isSubsettingSupported(SubsettingType.DrawRect)}
                   menu={
-                    <DrawRect
+                    <SpatialSelectionTool
                       onChangeFeatures={handleFeaturesChange}
                       features={drawFeatures}
+                      showPointTool
                     />
                   }
                 />
@@ -831,6 +877,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
                 onLayerChange={setSelectedCoKey}
                 onMetadataPeriodChange={handlePmtilesMetadataPeriodChange}
                 onSupportChange={setPmtilesSupport}
+                baseMapTone={pmtilesTone}
               />
               <GeojsonLayer
                 collection={collection}
@@ -873,6 +920,19 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
       {showWmsLegend && (
         <Box sx={{ mb: 1, backgroundColor: "white" }}>
           <WmsLegend uuid={collection.id} layerName={selectedWmsLayer} />
+        </Box>
+      )}
+      {showPmtilesLegend && (
+        <Box
+          sx={{
+            mb: 1,
+            backgroundColor: "white",
+            borderBottomLeftRadius: borderRadius.small,
+            borderBottomRightRadius: borderRadius.small,
+            overflow: "hidden",
+          }}
+        >
+          <PMTilesLegend tone={pmtilesTone} />
         </Box>
       )}
       {showGriddedRasterLegend && (

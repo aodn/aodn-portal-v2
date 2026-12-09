@@ -12,6 +12,7 @@ import {
   MapLayerResponse,
 } from "@/app/store/GeoserverDefinitions";
 import { MapEventEnum } from "../../../constants";
+import * as layerOrder from "../../../layerOrder";
 
 // 1. Use vi.hoisted to ensure this object exists before ANY imports
 const mocks = vi.hoisted(() => ({
@@ -215,6 +216,36 @@ describe("GeoServerLayer", () => {
         },
       });
     });
+  });
+
+  it("adds the WMS raster layer through addRasterDataLayer, not addDataLayer", async () => {
+    mocks.axiosInstance.get.mockImplementation((url: string) => {
+      if (url.includes("wms_layers")) {
+        return Promise.resolve({
+          data: [{ name: "test_layer", title: "Test Layer" }],
+        });
+      }
+      if (url.includes("wms_fields")) {
+        return Promise.resolve({ data: [{ type: "dateTime" }] });
+      }
+      return Promise.resolve({ data: [] });
+    });
+    const rasterSpy = vi.spyOn(layerOrder, "addRasterDataLayer");
+    const dataSpy = vi.spyOn(layerOrder, "addDataLayer");
+
+    renderComponent();
+
+    await waitFor(() => {
+      expect(rasterSpy).toHaveBeenCalled();
+    });
+    expect(rasterSpy.mock.calls[0][1]).toEqual(
+      expect.objectContaining({
+        id: "test-map-geo-server-layer-tile",
+        type: "raster",
+        source: "test-map-geo-server-layer-source",
+      })
+    );
+    expect(dataSpy).not.toHaveBeenCalled();
   });
 
   it("should handle 404 on fields by falling back", () => {

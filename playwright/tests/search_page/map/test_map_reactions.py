@@ -18,7 +18,6 @@ from utils.map_utils import are_coordinates_equal, are_value_equal
         ('imos', 'plankton'),
     ],
 )
-@pytest.mark.skip(reason='Feature contains a bug and is being investigated.')
 def test_map_updates_on_search_change(
     desktop_page: Page, search_text: str, updated_search_text: str
 ) -> None:

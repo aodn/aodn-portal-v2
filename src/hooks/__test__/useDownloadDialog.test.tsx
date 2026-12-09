@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TRACKED_DOWNLOAD_IDS_KEY } from "@/utils/DownloadStorageUtils";
 import { useDownloadDialog } from "@/hooks/useDownloadDialog";
+import { trackCustomEvent } from "@/analytics/customEventTracker";
+import { AnalyticsEvent } from "@/analytics/analyticsEvents";
 
 const { mockDispatch, mockProcessDatasetDownload } = vi.hoisted(() => ({
   mockDispatch: vi.fn(),
@@ -15,7 +17,7 @@ vi.mock("@/app/store/hooks", () => ({
   useAppDispatch: () => mockDispatch,
 }));
 
-vi.mock("@/app/store/searchReducer", () => ({
+vi.mock("@/app/store/downloadApi", () => ({
   processDatasetDownload: mockProcessDatasetDownload,
 }));
 
@@ -31,6 +33,7 @@ vi.mock("@/pages/detail-page/context/detail-page-context", () => ({
       id: "collection-id",
       title: "Test Ocean Data Collection",
     },
+    downloadService: "OriginalNetcdfs",
   }),
 }));
 
@@ -111,6 +114,17 @@ describe("useDownloadDialog", () => {
     await waitFor(() => expect(result.current.createdJobID).toBe(JOB_ID));
   });
 
+  it("tracks which download service was used", async () => {
+    const { result } = renderHook(() => useDownloadDialog(true, vi.fn()));
+
+    submit(result);
+
+    expect(trackCustomEvent).toHaveBeenCalledWith(
+      AnalyticsEvent.DOWNLOAD_CO_DATA,
+      expect.objectContaining({ download_service: "OriginalNetcdfs" })
+    );
+  });
+
   it("does not send the citation or usage constraints", async () => {
     const { result } = renderHook(() => useDownloadDialog(true, vi.fn()));
 
@@ -172,6 +186,23 @@ describe("useDownloadDialog per-user download limit", () => {
     // 429 keeps its old behaviour: no toast, retry allowed.
     expect(result.current.errorToastMessage).toBe("");
     expect(result.current.isDownloadBlocked).toBe(false);
+  });
+
+  it("does not retry a 429 but still retries transient failures", async () => {
+    rejectWith(429);
+    const { result } = renderHook(() => useDownloadDialog(true, vi.fn()));
+
+    submit(result);
+
+    await waitFor(() => expect(mockProcessDatasetDownload).toHaveBeenCalled());
+    const { retryCondition } = mockProcessDatasetDownload.mock.calls[0][0];
+    const httpError = (status: number) => ({ response: { status } });
+
+    // A 429 is a stable per-user limit, so retrying only delays the message.
+    expect(retryCondition(httpError(429))).toBe(false);
+    expect(retryCondition(httpError(503))).toBe(true);
+    expect(retryCondition({ code: "ECONNABORTED" })).toBe(true);
+    expect(retryCondition(httpError(404))).toBe(false);
   });
 
   it("still reports plain success when the request is accepted", async () => {

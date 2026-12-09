@@ -92,6 +92,14 @@ export const DRAW_SELECTION_SYMBOLOGY = {
     FILL_COLOR: "#756AE9",
     FILL_OPACITY: 0.4,
   },
+  // A placed point: the point tool pin in the badge colour, with a white outline
+  POINT: {
+    // Pin height in px. The pin tip marks the location.
+    HEIGHT: 30,
+    COLOR: palette.primary1,
+    STROKE_COLOR: palette.common.white,
+    STROKE_WIDTH: 2,
+  },
   // Corner handles shown while drawing or editing
   CORNER: {
     RADIUS: 6.78,

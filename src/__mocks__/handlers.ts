@@ -142,6 +142,15 @@ export const handlers = [
     )
   ),
 
+  // Dataset metadata from DAS. 404 means no key, so the map layer decides the
+  // filters. Override it in the test that needs keys.
+  http.get(PREFIX + "/collections/:uuid/items/dataset_metadata", ({ params }) =>
+    HttpResponse.json(
+      { message: `No dataset metadata is found for uuid ${params.uuid}` },
+      { status: 404 }
+    )
+  ),
+
   http.get(PREFIX + "/collections/:uuid", ({ params }) => {
     const { uuid } = params;
 

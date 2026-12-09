@@ -5,11 +5,14 @@ import {
   useMemo,
   useRef,
   useState,
-  startTransition,
   lazy,
   Suspense,
 } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import {
+  UNSAFE_DataRouterContext,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import type { MapEvent } from "mapbox-gl";
 import { Box, LinearProgress } from "@mui/material";
 import { bboxPolygon } from "@turf/bbox-polygon";
@@ -79,6 +82,7 @@ const SearchPage = () => {
   useDocumentTitle("Search");
   const location = useLocation();
   const navigate = useNavigate();
+  const dataRouterContext = useContext(UNSAFE_DataRouterContext);
   const { getMaxMapCentroids } = useContext(AdminScreenContext);
   const dispatch = useAppDispatch();
   const { isUnderLaptop, isMobile } = useBreakpoint();
@@ -302,17 +306,12 @@ const SearchPage = () => {
       ) {
         // Make sure it is user generated event, if we zoom map via api we do not
         // want the search cancel OR in dev mode where test case use a lot of api
-        // call to move map
+        // call to move map.
+        // Do not abort on ZOOM/MOVE_START: map remount (detail→search) fires
+        // start events with an unchanged extent, so END skips restart and an
+        // abort here would drop the remount centroid fetch. New searches still
+        // abort prior controllers inside doListSearch/doMapSearch.
         if (
-          event?.type === MapEventEnum.ZOOM_START ||
-          event?.type === MapEventEnum.MOVE_START
-        ) {
-          // If another zoom or move starts, we can cancel the current map search
-          // as it is useless because another zoom/move end will come and trigger
-          // search again
-          mapSearchAbortRef.current?.abort();
-          mapSearchAbortRef.current = null;
-        } else if (
           event?.type === MapEventEnum.ZOOM_END ||
           event?.type === MapEventEnum.MOVE_END
         ) {
@@ -469,7 +468,7 @@ const SearchPage = () => {
           // If the item exists in items array or is already a temporary item, just expand the item
           dispatch(setExpandedItem(temporaryItemExisting));
         } else {
-          dispatch(fetchResultByUuidNoStore(uuids[0]))
+          dispatch(fetchResultByUuidNoStore({ uuid: uuids[0] }))
             .unwrap()
             .then((res: OGCCollection) => {
               dispatch(setTemporaryItem(res));
@@ -528,6 +527,32 @@ const SearchPage = () => {
     debounceHistoryUpdateRef?.current?.cancel();
   }, [location.search]);
 
+  // Abort in-flight searches on leave only. Cancelling on every location.state
+  // change races with history rewrites after detail→search: DETAIL_PAGE_REFERER
+  // starts a centroid fetch, then replace→SEARCH_PAGE_REFERER + requireSearch
+  // false early-returns without restarting — cleanup must not drop that fetch.
+  // Starting a new search still calls cancelAllSearch first below.
+  useEffect(() => {
+    return () => {
+      cancelAllSearch();
+    };
+  }, [cancelAllSearch]);
+
+  // Unmount waits until the next route is ready. Cancel as soon as the
+  // navigation leaves search, so a search that finishes in that gap cannot
+  // rewrite the address back.
+  useEffect(() => {
+    const router = dataRouterContext?.router;
+    if (!router) return;
+    return router.subscribe((state) => {
+      const nextPath =
+        state.navigation.location?.pathname ?? state.location.pathname;
+      if (!nextPath.includes(pageDefault.search)) {
+        cancelAllSearch();
+      }
+    });
+  }, [cancelAllSearch, dataRouterContext?.router]);
+
   // You will see this trigger twice, this is due to use of strict-mode
   // which is ok.
   // TODO: Optimize call if possible, this happens when navigate from page
@@ -544,10 +569,11 @@ const SearchPage = () => {
         // However the referer = SEARCH_PAGE_REFERER and requireSearch = false will be persist but redux will be cleared when user refresh the page, so we need to do a full search
         // Therefore we need to check if the redux content is empty or not to decide whether to do a full search or no search
         if (reduxContents.result.total > 0) {
+          // Keep any in-flight map search (e.g. detail return) running.
           return;
-        } else {
-          doListSearch();
         }
+        cancelAllSearch();
+        doListSearch();
       } else if (
         // If user navigate from DetailPage, as the redux store has results content already we just need to do a map search
         // However when user refresh the page, the redux will be cleared, we need to do a full search
@@ -556,21 +582,22 @@ const SearchPage = () => {
         location.state?.requireSearch === false
       ) {
         if (reduxContents.result.total > 0) {
-          if (showMapRef.current) doMapSearch()?.finally(() => {});
+          if (showMapRef.current) {
+            cancelAllSearch();
+            doMapSearch()?.finally(() => {});
+          }
         } else {
+          cancelAllSearch();
           doListSearch();
         }
       } else {
         // In other cases, we need to do a full search
         // This including (but not limit): user pastes the url directly, navigate from landing page, change sort ...
+        cancelAllSearch();
         doListSearch();
       }
     };
     handleNavigation();
-
-    return () => {
-      cancelAllSearch();
-    };
     // Must use location.state as the value inside can be the same reference, and hence will not trigger execution
     // the state object will be different each time.
   }, [cancelAllSearch, doListSearch, doMapSearch, location.state]);
@@ -601,49 +628,43 @@ const SearchPage = () => {
 
   // Set local states currentLayout according to the url param state and screen size when the page is loaded
   useEffect(() => {
-    startTransition(() => {
-      // Check URL paramState instead of redux state because redux state is not updated before this useEffect
-      if (isUnderLaptop) {
-        // For small screen, if the layout is not full map or full list, then we need to change it to full list
-        // State currentLayout remember the last layout before change to full map, so in this case we set it to full list by default
-        if (
-          urlParamState &&
-          (urlParamState.layout === SearchResultLayoutEnum.FULL_LIST ||
-            urlParamState.layout === SearchResultLayoutEnum.FULL_MAP)
-        ) {
-          setCurrentLayout(SearchResultLayoutEnum.FULL_LIST);
-          return;
-        }
-        // Update redux state to full list
-        dispatch(updateLayout(SearchResultLayoutEnum.FULL_LIST));
-        // Form param to url without navigate
-        redirectSearch(pageReferer.SEARCH_PAGE_REFERER, true, false);
+    // Check URL paramState instead of redux state because redux state is not updated before this useEffect
+    if (isUnderLaptop) {
+      // For small screen, if the layout is not full map or full list, then we need to change it to full list
+      // State currentLayout remember the last layout before change to full map, so in this case we set it to full list by default
+      if (
+        urlParamState &&
+        (urlParamState.layout === SearchResultLayoutEnum.FULL_LIST ||
+          urlParamState.layout === SearchResultLayoutEnum.FULL_MAP)
+      ) {
         setCurrentLayout(SearchResultLayoutEnum.FULL_LIST);
-      } else {
-        // For big screens, if the layout is not full map just update the local state according to the url param state
-        if (
-          urlParamState &&
-          urlParamState.layout !== SearchResultLayoutEnum.FULL_MAP
-        ) {
-          setCurrentLayout(urlParamState.layout);
-          return;
-        }
+        return;
       }
-    });
+      // Update redux state to full list
+      dispatch(updateLayout(SearchResultLayoutEnum.FULL_LIST));
+      // Form param to url without navigate
+      redirectSearch(pageReferer.SEARCH_PAGE_REFERER, true, false);
+      setCurrentLayout(SearchResultLayoutEnum.FULL_LIST);
+    } else {
+      // For big screens, if the layout is not full map just update the local state according to the url param state
+      if (
+        urlParamState &&
+        urlParamState.layout !== SearchResultLayoutEnum.FULL_MAP
+      ) {
+        setCurrentLayout(urlParamState.layout);
+        return;
+      }
+    }
   }, [dispatch, isUnderLaptop, redirectSearch, urlParamState]);
 
   // Set the local states bbox and zoom according to the url param state when the page is loaded
   useEffect(() => {
-    startTransition(() => {
-      if (urlParamState) {
-        setBbox(
-          urlParamState.bbox?.bbox as
-            | [number, number, number, number]
-            | undefined
-        );
-        setZoom(urlParamState.zoom);
-      }
-    });
+    if (urlParamState) {
+      setBbox(
+        urlParamState.bbox?.bbox as [number, number, number, number] | undefined
+      );
+      setZoom(urlParamState.zoom);
+    }
   }, [urlParamState]);
 
   return (

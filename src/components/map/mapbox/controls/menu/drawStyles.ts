@@ -1,7 +1,8 @@
 import { DRAW_SELECTION_SYMBOLOGY } from "../../constants";
+import { POINT_PIN_IMAGE_ID } from "./pointPinImage";
 
-// MapboxDraw styles for the bbox and polygon tools, following the Figma design.
-// A feature is one of: a polygon being drawn, a finished polygon, or a bbox.
+// MapboxDraw styles for the bbox, polygon and point tools, following the Figma design.
+// A feature is one of: a polygon being drawn, a finished polygon, a bbox or a point.
 const { BBOX, POLYGON_DRAWING, POLYGON_DONE, CORNER } =
   DRAW_SELECTION_SYMBOLOGY;
 
@@ -32,6 +33,12 @@ const isHandle = [
   geometry("Point"),
   ["any", ["==", ["get", "meta"], "vertex"], ["==", ["get", "meta"], "corner"]],
   ["!=", ["get", "mode"], "simple_select"],
+];
+// A point the user placed. Handles are points too, but with a different meta.
+const isPlacedPoint = [
+  "all",
+  geometry("Point"),
+  ["==", ["get", "meta"], "feature"],
 ];
 const drawEdge = (kind: string) => [
   "all",
@@ -135,6 +142,18 @@ const drawStyles = [
       "circle-color": CORNER.COLOR,
       "circle-stroke-color": CORNER.STROKE_COLOR,
       "circle-stroke-width": CORNER.STROKE_WIDTH,
+    },
+  },
+  {
+    // The same pin as the point tool icon. Its tip marks the location.
+    id: "gl-draw-point",
+    type: "symbol",
+    filter: isPlacedPoint,
+    layout: {
+      "icon-image": POINT_PIN_IMAGE_ID,
+      "icon-anchor": "bottom",
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
     },
   },
   {

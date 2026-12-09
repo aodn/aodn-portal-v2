@@ -21,6 +21,11 @@ import {
   GriddedRenderStyle,
 } from "./TilerColormaps";
 
+export {
+  buildGriddedManifestUrl,
+  buildGriddedPointUrl,
+} from "@/app/store/griddedTileUrls";
+
 /**
  * The placeholders a template must still carry. `{tileRow}`/`{tileCol}` are the
  * backend's OGC path-variable names (tileRow=y, tileCol=x) — not Mapbox's own
@@ -88,35 +93,6 @@ export const buildGriddedLegendUrl = (
 ): string | undefined =>
   legendTemplate
     ? legendTemplate.split("{colormap}").join(encodeURIComponent(colormap))
-    : undefined;
-
-/**
- * Fills `{datetime}`, `{lat}` and `{lon}` in a product's point template,
- * verbatim, so the `%2B` in a multi-variable product reaches the wire as-is.
- */
-export const buildGriddedPointUrl = (
-  pointTemplate: string | undefined,
-  datetime: string | undefined,
-  lat: number,
-  lon: number
-): string | undefined =>
-  pointTemplate && datetime
-    ? pointTemplate
-        .split("{datetime}")
-        .join(datetime)
-        .split("{lat}")
-        .join(String(lat))
-        .split("{lon}")
-        .join(String(lon))
-    : undefined;
-
-/** Fills `{datetime}` in a product's manifest template, verbatim. */
-export const buildGriddedManifestUrl = (
-  manifestTemplate?: string,
-  datetime?: string
-): string | undefined =>
-  manifestTemplate && datetime
-    ? manifestTemplate.split("{datetime}").join(datetime)
     : undefined;
 
 /**
@@ -258,14 +234,23 @@ export const buildTileDateMarks = (dates?: string[]): TileDateMarks => {
   };
 };
 
-/** `"a_b:GSLA"` + `["UCUR","VCUR"]` -> `"a b — UCUR + VCUR"`. */
-export const formatProductLabel = (product: TileProduct): string => {
+/** Readable name of a product id's dataset part, undefined when it has none. */
+export type GriddedDatasetNameResolver = (
+  dataset: string
+) => string | undefined;
+
+/**
+ * `"a_b:GSLA"` + `["UCUR","VCUR"]` -> `"a b — UCUR + VCUR"`. The dataset part
+ * uses `getDatasetName`'s name when it gives one.
+ */
+export const formatProductLabel = (
+  product: TileProduct,
+  getDatasetName?: GriddedDatasetNameResolver
+): string => {
   const id = product.id ?? "";
   const separator = id.indexOf(":");
-  const dataset = (separator >= 0 ? id.slice(0, separator) : id).replace(
-    /_/g,
-    " "
-  );
+  const datasetKey = separator >= 0 ? id.slice(0, separator) : id;
+  const dataset = getDatasetName?.(datasetKey) ?? datasetKey.replace(/_/g, " ");
   const variables = Array.isArray(product.variable)
     ? product.variable.join(" + ")
     : (product.variable ?? "");
@@ -276,7 +261,8 @@ export const formatProductLabel = (product: TileProduct): string => {
 
 export const toGriddedRasterProducts = (
   response?: TileProductsResponse,
-  styles: Record<string, GriddedRenderStyle> = GRIDDED_RENDER_STYLE_BY_PRODUCT
+  styles: Record<string, GriddedRenderStyle> = GRIDDED_RENDER_STYLE_BY_PRODUCT,
+  getDatasetName?: GriddedDatasetNameResolver
 ): GriddedRasterProduct[] => {
   const products = response?.products;
   if (products === undefined) return [];
@@ -316,7 +302,7 @@ export const toGriddedRasterProducts = (
 
     result.push({
       id: product.id,
-      label: formatProductLabel(product),
+      label: formatProductLabel(product, getDatasetName),
       variable: Array.isArray(product.variable)
         ? product.variable.join(" + ")
         : nonEmptyString(product.variable),

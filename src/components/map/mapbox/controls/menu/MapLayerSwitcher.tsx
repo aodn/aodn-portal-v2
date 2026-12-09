@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  MouseEvent,
-  useState,
-  startTransition,
-} from "react";
+import React, { useCallback, useEffect, MouseEvent, useState } from "react";
 import {
   ControlProps,
   EVENT_MAP,
@@ -77,10 +71,8 @@ const MapLayerSwitcher: React.FC<LayerSwitcherProps> = ({
   }, []);
 
   useEffect(() => {
-    startTransition(() => {
-      const selected = layers.filter((layer) => layer.selected);
-      setCurrentLayer(selected[0]?.id || layers[0]?.id);
-    });
+    const selected = layers.filter((layer) => layer.selected);
+    setCurrentLayer(selected[0]?.id || layers[0]?.id);
   }, [layers]);
 
   useEffect(() => {

@@ -1,8 +1,8 @@
 import React, {
   useEffect,
+  useRef,
   useState,
   useCallback,
-  startTransition,
   MouseEvent,
 } from "react";
 import MenuHintTooltip from "./MenuHintTooltip";
@@ -53,11 +53,17 @@ export interface BaseMapSwitcherLayer {
 interface BaseMapSwitcherProps extends ControlProps {
   // Pass the same value as the Map so both use one remembered base map
   baseMap?: BaseMapPreference;
+  // Called with the style id on mount and whenever the base map changes
+  onChange?: (styleId: string) => void;
 }
 
 const MENU_ID = "basemap-show-hide-menu-button";
 
-const BaseMapSwitcher: React.FC<BaseMapSwitcherProps> = ({ map, baseMap }) => {
+const BaseMapSwitcher: React.FC<BaseMapSwitcherProps> = ({
+  map,
+  baseMap,
+  onChange,
+}) => {
   const [currentStyle, setCurrentStyle] = useState<string>(
     getInitialStyle(baseMap).id
   );
@@ -65,6 +71,12 @@ const BaseMapSwitcher: React.FC<BaseMapSwitcherProps> = ({ map, baseMap }) => {
     undefined
   );
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
+
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
 
   const handleClick = useCallback((event: MouseEvent<HTMLButtonElement>) => {
     setAnchorEl((prev) => (prev === null ? event.currentTarget : null));
@@ -80,6 +92,7 @@ const BaseMapSwitcher: React.FC<BaseMapSwitcherProps> = ({ map, baseMap }) => {
       if (target) {
         map?.setStyle(target.style);
         setCurrentStyle(id);
+        onChangeRef.current?.(id);
         setAttributionControl((a) => {
           if (a) {
             // Remove any existing custom attribution control
@@ -112,7 +125,7 @@ const BaseMapSwitcher: React.FC<BaseMapSwitcherProps> = ({ map, baseMap }) => {
 
     const handleMapEvent = () => setAnchorEl(null);
     // Make state update inside useEffect()
-    startTransition(() => updateCurrentStyle(getInitialStyle(baseMap).id));
+    updateCurrentStyle(getInitialStyle(baseMap).id);
 
     eventEmitter.on(EVENT_MENU.CLICKED, handleEvent);
     eventEmitter.on(EVENT_MAP.CLICKED, handleMapEvent);

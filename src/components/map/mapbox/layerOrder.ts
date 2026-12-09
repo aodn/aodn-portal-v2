@@ -14,6 +14,10 @@ import type { LayerSpecification, Map as MapboxMap } from "mapbox-gl";
  * respect this stack via {@link addDataLayer} / {@link addMenuOverlayLayer}.
  *
  * Mapbox GL Draw (`gl-draw-*`) stays above menu overlays so drawing tools work.
+ *
+ * Area-fill data layers (gridded rasters, GeoServer WMS rasters and PMTiles
+ * hex fills) are the exception: they go below the base map's own labels (country, city, …) via
+ * {@link addRasterDataLayer}.
  */
 
 /** Layer ids owned by menu-driven overlays (Reference Layers, etc.). */
@@ -77,6 +81,36 @@ export const getMenuOverlayBeforeId = (map: MapboxMap): string | undefined => {
   return getFirstDrawLayerId(map);
 };
 
+/**
+ * Mapbox hosted styles (streets, outdoors, satellite) name their vector tile
+ * source "composite". This is a Mapbox convention. Symbol layer on this source is
+ * map label. Our custom World Imagery style has no labels. We only need to put this
+ * symbol layer on top of gridded raster layers so they remain readable.
+ */
+const BASE_MAP_SOURCE_ID = "composite";
+
+/** Bottom-most base map label layer (country, city, … labels), if any. */
+export const getFirstBaseLabelLayerId = (
+  map: MapboxMap
+): string | undefined => {
+  for (const layer of getStyleLayers(map)) {
+    if (layer.type === "symbol" && "source" in layer) {
+      if (layer.source === BASE_MAP_SOURCE_ID) return layer.id;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * beforeId for a **raster** data layer (gridded, WMS or PMTiles fill): under the base map labels so they
+ * stay readable, else the normal data layer position (e.g. World Imagery has
+ * no labels).
+ */
+export const getRasterDataLayerBeforeId = (
+  map: MapboxMap
+): string | undefined =>
+  getFirstBaseLabelLayerId(map) ?? getDataLayerBeforeId(map);
+
 type AddableLayer = Parameters<MapboxMap["addLayer"]>[0];
 
 const safeBeforeId = (
@@ -90,6 +124,22 @@ const safeBeforeId = (
  */
 export const addDataLayer = (map: MapboxMap, layer: AddableLayer): void => {
   const beforeId = safeBeforeId(map, getDataLayerBeforeId(map));
+  if (beforeId) {
+    map.addLayer(layer, beforeId);
+  } else {
+    map.addLayer(layer);
+  }
+};
+
+/**
+ * Add a raster data layer (gridded, WMS or PMTiles fill) below the base map labels. Other data layers
+ * (points, clusters, …) keep using {@link addDataLayer}.
+ */
+export const addRasterDataLayer = (
+  map: MapboxMap,
+  layer: AddableLayer
+): void => {
+  const beforeId = safeBeforeId(map, getRasterDataLayerBeforeId(map));
   if (beforeId) {
     map.addLayer(layer, beforeId);
   } else {

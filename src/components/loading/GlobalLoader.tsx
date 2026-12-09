@@ -1,9 +1,4 @@
-import React, {
-  startTransition,
-  useCallback,
-  useEffect,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import loadingManager from "./LoadingManager";
 import { EventName } from "./enum/EventName";
 import CircleLoader from "./CircleLoader";
@@ -17,9 +12,7 @@ const GlobalLoader: React.FC<GlobalLoaderProps> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(false);
 
   const checkState = useCallback(() => {
-    startTransition(() => {
-      setIsLoading(loadingBuffer.length > 0);
-    });
+    setIsLoading(loadingBuffer.length > 0);
   }, [loadingBuffer]);
 
   const startLoadingHandler = useCallback(

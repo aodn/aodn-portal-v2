@@ -1,9 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  startTransition,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   DateRangeCondition,
@@ -159,23 +154,19 @@ const DateRange: React.FC<DateRangeControlProps> = ({
       (condition) => condition.type === DownloadConditionType.DATE_RANGE
     ) as DateRangeCondition[];
     if (dateTime && dateTime.length !== 0) {
-      startTransition(() => {
-        setOpen(true);
-        const start = toAppDayjs(
-          dateTime[0].start,
-          dateDefault.DATE_FORMAT
-        ).format(dateDefault.DATE_FORMAT);
-        const end = toAppDayjs(dateTime[0].end, dateDefault.DATE_FORMAT).format(
-          dateDefault.DATE_FORMAT
-        );
-        setCurrentMinDate(start ?? undefined);
-        setCurrentMaxDate(end ?? undefined);
-      });
+      setOpen(true);
+      const start = toAppDayjs(
+        dateTime[0].start,
+        dateDefault.DATE_FORMAT
+      ).format(dateDefault.DATE_FORMAT);
+      const end = toAppDayjs(dateTime[0].end, dateDefault.DATE_FORMAT).format(
+        dateDefault.DATE_FORMAT
+      );
+      setCurrentMinDate(start ?? undefined);
+      setCurrentMaxDate(end ?? undefined);
     } else {
-      startTransition(() => {
-        setCurrentMinDate(undefined);
-        setCurrentMaxDate(undefined);
-      });
+      setCurrentMinDate(undefined);
+      setCurrentMaxDate(undefined);
     }
   }, [downloadConditions]);
 
