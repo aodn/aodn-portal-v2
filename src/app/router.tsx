@@ -5,6 +5,7 @@ import ErrorBoundary from "@/utils/ErrorBoundary";
 import { pageDefault } from "../components/common/constants";
 import HealthChecker from "@/utils/HealthChecker";
 import DegradedPage from "../pages/error-page/DegradedPage";
+import { registerPendingPath } from "@/app/pendingNavigation";
 import { syncCanonicalUrl } from "@/seo/canonicalUrl";
 import Layout from "./layout/Layout";
 import React, { Suspense, lazy } from "react";
@@ -110,6 +111,9 @@ const router = createBrowserRouter([
 
 // Keep the canonical URL in sync with the current route (SEO).
 syncCanonicalUrl(router);
+// Search URL rewrites read this so they do not abort a navigation that
+// has started but not yet updated the address bar.
+registerPendingPath(() => router.state.navigation.location?.pathname);
 
 export default router;
 // TODO: move this to different place that is more related

@@ -13,6 +13,7 @@ import type { MapEvent } from "mapbox-gl";
 import { Box, LinearProgress } from "@mui/material";
 import { bboxPolygon } from "@turf/bbox-polygon";
 import { booleanEqual } from "@turf/boolean-equal";
+import { canRewriteSearchUrl } from "@/app/pendingNavigation";
 import store, {
   getComponentState,
   getSearchQueryResult,
@@ -61,11 +62,6 @@ import {
 } from "@/pages/search-page/constants";
 import useBreakpoint from "@/hooks/useBreakpoint";
 import useRedirectSearch from "@/hooks/useRedirectSearch";
-import {
-  bindSearchRewriteCancel,
-  clearSearchLeave,
-  searchLeaveStarted,
-} from "@/hooks/useRedirectHome";
 import {
   MapDefaultConfig,
   MapEventEnum,
@@ -155,21 +151,21 @@ const SearchPage = () => {
     (url: string) => void
   > | null>(
     debounce((url: string) => {
-      const pathname = window.location.pathname;
-      if (pathname.includes(pageDefault.search)) {
-        // Must use navigator, otherwise useLocation will not work, we
-        // add a debounce here to avoid user click too fast where
-        // search is still happens and user click to other page
-        // causing URL incorrect
-        navigate(url, {
-          replace: true, // Must use replace to avoid page move back
-          state: {
-            fromNavigate: true,
-            requireSearch: false,
-            referer: pageReferer.SEARCH_PAGE_REFERER,
-          },
-        });
-      }
+      // Must use navigator, otherwise useLocation will not work, we
+      // add a debounce here to avoid user click too fast where
+      // search is still happens and user click to other page
+      // causing URL incorrect. window.location stays on /search until
+      // that navigation finishes, so also honour a destination that
+      // has been requested but not committed yet.
+      if (!canRewriteSearchUrl(pageDefault.search)) return;
+      navigate(url, {
+        replace: true, // Must use replace to avoid page move back
+        state: {
+          fromNavigate: true,
+          requireSearch: false,
+          referer: pageReferer.SEARCH_PAGE_REFERER,
+        },
+      });
     }, 200)
   );
 
@@ -245,11 +241,7 @@ const SearchPage = () => {
             // Must update status after search done, this change the location.state and will
             // cause all search cancel. However, we also need to make sure that the controller is not canceled
             // and replace by a new one due to new search
-            if (
-              needNavigate &&
-              controller === mapSearchAbortRef.current &&
-              !searchLeaveStarted()
-            ) {
+            if (needNavigate && controller === mapSearchAbortRef.current) {
               // Prefer latest Redux params so a concurrent text search is not
               // overwritten by the bbox snapshot captured when this map search began.
               const latestParam = getComponentState(store.getState());
@@ -286,10 +278,7 @@ const SearchPage = () => {
         return doMapSearch(needNavigate);
       } else if (needNavigate) {
         listSearch.then(() => {
-          if (
-            listSearchAbortRef.current === listSearch &&
-            !searchLeaveStarted()
-          ) {
+          if (listSearchAbortRef.current === listSearch) {
             debounceHistoryUpdateRef.current?.(
               pageDefault.search +
                 "?" +
@@ -522,15 +511,6 @@ const SearchPage = () => {
   useEffect(() => {
     debounceHistoryUpdateRef?.current?.cancel();
   }, [location.search]);
-
-  // Logo click cancels a rewrite already queued, and sets the leave flag
-  // that the two schedule sites above check. Clear the flag on return.
-  useEffect(() => {
-    clearSearchLeave();
-    return bindSearchRewriteCancel(() => {
-      debounceHistoryUpdateRef.current?.cancel();
-    });
-  }, []);
 
   // Abort in-flight searches on leave only. Cancelling on every location.state
   // change races with history rewrites after detail→search: DETAIL_PAGE_REFERER
