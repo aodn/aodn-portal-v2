@@ -11,7 +11,7 @@ import {
 import {
   buildSesEmailPayload,
   markdownToEmailHtml,
-  parseEmailRecipients,
+  resolveEmailRecipients,
 } from "@/utils/EmailUtils";
 
 interface WorkflowEmailInput extends WorkflowReportInput {
@@ -25,13 +25,12 @@ export const prepareWorkflowEmail = (input: WorkflowEmailInput) => {
   const html = markdownToEmailHtml(
     `[GitHub Actions summary and logs](${input.runUrl}) · [Environment reports](${input.runUrl}#artifacts)\n\n${text}`
   );
-  const recipients =
-    input.recipientConfiguration.trim() === "qa"
-      ? QA_EMAIL_RECIPIENTS
-      : parseEmailRecipients(input.recipientConfiguration);
   return buildSesEmailPayload(
     {
-      recipients,
+      recipients: resolveEmailRecipients(
+        input.recipientConfiguration,
+        QA_EMAIL_RECIPIENTS
+      ),
       subject: `[AODN Portal] SEO Report: ${overall}`,
       text,
       html,

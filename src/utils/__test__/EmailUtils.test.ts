@@ -4,6 +4,7 @@ import {
   buildSesEmailPayload,
   markdownToEmailHtml,
   parseEmailRecipients,
+  resolveEmailRecipients,
 } from "@/utils/EmailUtils";
 import {
   buildSesEmailPayload as lighthousePayload,
@@ -35,6 +36,17 @@ test("SES accepts workflow email content with explicitly configured recipients",
       },
     },
   });
+});
+
+test("qa recipient configuration selects the provided list", () => {
+  const qaList = [{ name: "QA", address: "qa@example.org" }];
+  expect(resolveEmailRecipients(" qa ", qaList)).toBe(qaList);
+  expect(resolveEmailRecipients("One@example.org", qaList)).toEqual([
+    { name: "one@example.org", address: "one@example.org" },
+  ]);
+  expect(() => resolveEmailRecipients("   ", qaList)).toThrow(
+    /LH_EMAIL_RECIPIENTS/
+  );
 });
 
 test("markdown renders as inline-styled HTML for email clients", () => {
