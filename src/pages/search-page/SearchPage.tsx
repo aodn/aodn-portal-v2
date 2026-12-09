@@ -8,7 +8,11 @@ import {
   lazy,
   Suspense,
 } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import {
+  UNSAFE_DataRouterContext,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import type { MapEvent } from "mapbox-gl";
 import { Box, LinearProgress } from "@mui/material";
 import { bboxPolygon } from "@turf/bbox-polygon";
@@ -78,6 +82,7 @@ const SearchPage = () => {
   useDocumentTitle("Search");
   const location = useLocation();
   const navigate = useNavigate();
+  const dataRouterContext = useContext(UNSAFE_DataRouterContext);
   const { getMaxMapCentroids } = useContext(AdminScreenContext);
   const dispatch = useAppDispatch();
   const { isUnderLaptop, isMobile } = useBreakpoint();
@@ -521,6 +526,21 @@ const SearchPage = () => {
       cancelAllSearch();
     };
   }, [cancelAllSearch]);
+
+  // Unmount waits until the next route is ready. Cancel as soon as the
+  // navigation leaves search, so a search that finishes in that gap cannot
+  // rewrite the address back.
+  useEffect(() => {
+    const router = dataRouterContext?.router;
+    if (!router) return;
+    return router.subscribe((state) => {
+      const nextPath =
+        state.navigation.location?.pathname ?? state.location.pathname;
+      if (!nextPath.includes(pageDefault.search)) {
+        cancelAllSearch();
+      }
+    });
+  }, [cancelAllSearch, dataRouterContext?.router]);
 
   // You will see this trigger twice, this is due to use of strict-mode
   // which is ok.
