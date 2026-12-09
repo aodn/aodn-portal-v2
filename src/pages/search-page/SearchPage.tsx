@@ -62,6 +62,11 @@ import {
 import useBreakpoint from "@/hooks/useBreakpoint";
 import useRedirectSearch from "@/hooks/useRedirectSearch";
 import {
+  bindSearchRewriteCancel,
+  clearSearchLeave,
+  searchLeaveStarted,
+} from "@/hooks/useRedirectHome";
+import {
   MapDefaultConfig,
   MapEventEnum,
 } from "@/components/map/mapbox/constants";
@@ -240,7 +245,11 @@ const SearchPage = () => {
             // Must update status after search done, this change the location.state and will
             // cause all search cancel. However, we also need to make sure that the controller is not canceled
             // and replace by a new one due to new search
-            if (needNavigate && controller === mapSearchAbortRef.current) {
+            if (
+              needNavigate &&
+              controller === mapSearchAbortRef.current &&
+              !searchLeaveStarted()
+            ) {
               // Prefer latest Redux params so a concurrent text search is not
               // overwritten by the bbox snapshot captured when this map search began.
               const latestParam = getComponentState(store.getState());
@@ -277,7 +286,10 @@ const SearchPage = () => {
         return doMapSearch(needNavigate);
       } else if (needNavigate) {
         listSearch.then(() => {
-          if (listSearchAbortRef.current === listSearch) {
+          if (
+            listSearchAbortRef.current === listSearch &&
+            !searchLeaveStarted()
+          ) {
             debounceHistoryUpdateRef.current?.(
               pageDefault.search +
                 "?" +
@@ -510,6 +522,15 @@ const SearchPage = () => {
   useEffect(() => {
     debounceHistoryUpdateRef?.current?.cancel();
   }, [location.search]);
+
+  // Logo click cancels a rewrite already queued, and sets the leave flag
+  // that the two schedule sites above check. Clear the flag on return.
+  useEffect(() => {
+    clearSearchLeave();
+    return bindSearchRewriteCancel(() => {
+      debounceHistoryUpdateRef.current?.cancel();
+    });
+  }, []);
 
   // Abort in-flight searches on leave only. Cancelling on every location.state
   // change races with history rewrites after detail→search: DETAIL_PAGE_REFERER
