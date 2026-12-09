@@ -1,6 +1,7 @@
 /** Prepare a consolidated SES message locally, without network or delivery. */
 import fs from "fs";
 import path from "path";
+import { QA_EMAIL_RECIPIENTS } from "@/lighthouse/releaseEmail";
 import { isSeoCli, runCli } from "@/seo/cli";
 import {
   prepareWorkflowReport,
@@ -24,9 +25,13 @@ export const prepareWorkflowEmail = (input: WorkflowEmailInput) => {
   const html = markdownToEmailHtml(
     `[GitHub Actions summary and logs](${input.runUrl}) · [Environment reports](${input.runUrl}#artifacts)\n\n${text}`
   );
+  const recipients =
+    input.recipientConfiguration.trim() === "qa"
+      ? QA_EMAIL_RECIPIENTS
+      : parseEmailRecipients(input.recipientConfiguration);
   return buildSesEmailPayload(
     {
-      recipients: parseEmailRecipients(input.recipientConfiguration),
+      recipients,
       subject: `[AODN Portal] SEO Report: ${overall}`,
       text,
       html,
