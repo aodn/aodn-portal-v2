@@ -161,14 +161,16 @@ summary and the optional SES email; the summary is written before email preparat
 Missing artifacts, statuses and counts are shown as unavailable, never assumed PASS.
 
 Email uses the same Edge GitHub environment, OIDC role, AWS region, sender and
-explicit recipients as Release Lighthouse: `LH_EMAIL_ENABLED`,
+recipient configuration as Release Lighthouse: `LH_EMAIL_ENABLED`,
 `LH_EMAIL_AWS_ROLE_ARN`, `LH_EMAIL_AWS_REGION`, `LH_EMAIL_FROM` and
-`LH_EMAIL_RECIPIENTS`. `LH_EMAIL_ENABLED=true` enables delivery; disabling it skips
-email tooling, authentication and delivery. Existing Edge environment approval
-rules apply only to the notification job. Email configuration, authentication or
-delivery failures do not change the SEO execution status. A separate notification
-summary distinguishes disabled, SES-accepted and failed notifications. SES
-acceptance does not confirm inbox delivery.
+`LH_EMAIL_RECIPIENTS`. `LH_EMAIL_RECIPIENTS=qa` selects `QA_EMAIL_RECIPIENTS`;
+any other value must be plain addresses. `LH_EMAIL_ENABLED=true` enables
+delivery; disabling it skips email tooling, authentication and delivery.
+Existing Edge environment approval rules apply only to the notification job.
+Email configuration, authentication or delivery failures do not change the SEO
+execution status. A separate notification summary distinguishes disabled,
+SES-accepted and failed notifications. SES acceptance does not confirm inbox
+delivery.
 
 The publish and live verification jobs preserve their original failure results.
 Reporting steps and each environment's final report job run with `always()`;

@@ -111,8 +111,20 @@ vi.mock("../layout/MapSection", () => ({
   default: () => <div>MapSection</div>,
 }));
 
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
+import {
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+  createMemoryRouter,
+} from "react-router-dom";
 import SearchPage from "../SearchPage";
 import { pageReferer } from "@/components/common/constants";
 import { Provider } from "react-redux";
@@ -298,5 +310,46 @@ describe("SearchPage with useRedirectSearch", () => {
     await waitFor(() => {
       expect(detailReturnSignals.some((signal) => signal.aborted)).toBe(false);
     });
+  });
+
+  it("cancels an in-flight search as soon as navigation leaves search", async () => {
+    mockDispatch.mockImplementation(() => ({
+      abort: vi.fn(),
+      unwrap: () => new Promise(() => undefined),
+    }));
+
+    const router = createMemoryRouter(
+      [
+        { path: "/search", element: <SearchPage /> },
+        {
+          path: "/",
+          loader: () => new Promise(() => undefined),
+          element: <div>home</div>,
+        },
+      ],
+      { initialEntries: ["/search?param=1"] }
+    );
+
+    render(
+      <Provider store={store}>
+        <RouterProvider router={router} />
+      </Provider>
+    );
+
+    await waitFor(() => {
+      const latest = capturedMapSignals.at(-1);
+      expect(latest).toBeDefined();
+      expect(latest?.aborted).toBe(false);
+    });
+    const activeSignals = capturedMapSignals.filter(
+      (signal) => !signal.aborted
+    );
+
+    await act(async () => {
+      void router.navigate("/");
+    });
+
+    expect(activeSignals.every((signal) => signal.aborted)).toBe(true);
+    expect(router.state.location.pathname).toBe("/search");
   });
 });

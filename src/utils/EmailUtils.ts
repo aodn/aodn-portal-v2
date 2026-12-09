@@ -29,6 +29,13 @@ export const parseEmailRecipients = (configuration: string) => {
   ].map((address) => ({ name: address, address }));
 };
 
+/** `qa` selects the saved list; every other value is parsed as plain addresses. */
+export const resolveEmailRecipients = (
+  configuration: string,
+  qaList: SesEmailContent["recipients"]
+) =>
+  configuration.trim() === "qa" ? qaList : parseEmailRecipients(configuration);
+
 const escapeHtml = (text: string) =>
   text.replace(
     /[&<>"']/g,
