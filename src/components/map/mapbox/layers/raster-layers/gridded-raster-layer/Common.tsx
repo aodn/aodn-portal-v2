@@ -12,7 +12,12 @@ import {
   TileProductsResponse,
 } from "@/app/store/GriddedTileDefinitions";
 import { InnerHtmlBuilder } from "@/utils/HtmlUtils";
-import { utcDayKeyToUnixMs, utcIsoToDayKey } from "@/utils/DateUtils";
+import { Dayjs } from "@/utils/DayjsUtils";
+import {
+  toUtcDayjs,
+  utcDayKeyToUnixMs,
+  utcIsoToDayKey,
+} from "@/utils/DateUtils";
 import { LayerSelectable } from "@/components/map/mapbox/layers/Layers";
 import {
   DEFAULT_CATEGORICAL_COLORMAP,
@@ -231,6 +236,21 @@ export const buildTileDateMarks = (dates?: string[]): TileDateMarks => {
     byValue: sorted,
     dates: sortedDates,
     latest: sortedDates[sortedDates.length - 1],
+  };
+};
+
+/**
+ * First and last day of a product's dates, at UTC midnight.
+ * Null when the product has no valid date.
+ */
+export const productDatesToDayjs = (
+  dates?: string[]
+): { minDate: Dayjs; maxDate: Dayjs } | null => {
+  const { values } = buildTileDateMarks(dates);
+  if (values.length === 0) return null;
+  return {
+    minDate: toUtcDayjs(values[0]),
+    maxDate: toUtcDayjs(values[values.length - 1]),
   };
 };
 

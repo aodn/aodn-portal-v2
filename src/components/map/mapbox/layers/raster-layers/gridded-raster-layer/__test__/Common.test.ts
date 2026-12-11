@@ -12,6 +12,7 @@ import {
   toFlagMeanings,
   toLegendUnit,
   buildTileDateMarks,
+  productDatesToDayjs,
   formatPointValue,
   wrapLongitude,
   formatProductLabel,
@@ -162,6 +163,54 @@ describe("buildTileDateMarks", () => {
         const last = marks.values[marks.values.length - 1];
         expect(marks.byValue.get(last)).toBe("2024-01-02T00:00:00Z");
         expect(new Date(last).toISOString()).toMatch(/^2024-01-02/);
+      });
+    }
+  );
+});
+
+describe("productDatesToDayjs", () => {
+  it("returns the first and last day at UTC midnight", () => {
+    const range = productDatesToDayjs([
+      "2024-12-06T00:00:00Z",
+      "2024-01-01T00:00:00Z",
+      "garbage",
+      "2024-06-15T00:00:00Z",
+    ]);
+    expect(range?.minDate.toISOString()).toBe("2024-01-01T00:00:00.000Z");
+    expect(range?.maxDate.toISOString()).toBe("2024-12-06T00:00:00.000Z");
+  });
+
+  it("returns the same day for a single date", () => {
+    const range = productDatesToDayjs(["2024-03-01T00:00:00Z"]);
+    expect(range?.minDate.format("YYYY-MM-DD")).toBe("2024-03-01");
+    expect(range?.maxDate.format("YYYY-MM-DD")).toBe("2024-03-01");
+  });
+
+  it("returns null when there is no valid date", () => {
+    expect(productDatesToDayjs(undefined)).toBeNull();
+    expect(productDatesToDayjs([])).toBeNull();
+    expect(productDatesToDayjs(["garbage"])).toBeNull();
+  });
+
+  // The day must not shift in a browser east or west of UTC
+  describe.each(["Pacific/Auckland", "America/Los_Angeles"])(
+    "under TZ=%s",
+    (timezone) => {
+      const originalTz = process.env.TZ;
+      beforeAll(() => {
+        process.env.TZ = timezone;
+      });
+      afterAll(() => {
+        process.env.TZ = originalTz;
+      });
+
+      it("keeps the UTC day", () => {
+        const range = productDatesToDayjs([
+          "2024-01-01T00:00:00Z",
+          "2024-01-31T00:00:00Z",
+        ]);
+        expect(range?.minDate.format("YYYY-MM-DD")).toBe("2024-01-01");
+        expect(range?.maxDate.format("YYYY-MM-DD")).toBe("2024-01-31");
       });
     }
   );

@@ -79,6 +79,7 @@ import {
 import GriddedRasterLayer from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/GriddedRasterLayer";
 import useGriddedRasterLayer from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/useGriddedRasterLayer";
 import useGriddedLegendRange from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/useGriddedLegendRange";
+import { productDatesToDayjs } from "@/components/map/mapbox/layers/raster-layers/gridded-raster-layer/Common";
 import { portalTheme } from "@/styles";
 
 const mapContainerId = "map-detail-container-id";
@@ -324,6 +325,12 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
         ? metadataRangeToDayjs(pmtilesPeriodRange)
         : null;
 
+    // Gridded Data layer: the first and last day of the product on the map.
+    // So users can download what they see.
+    const griddedDayjs = selectedGriddedProduct
+      ? productDatesToDayjs(selectedGriddedProduct.dates)
+      : null;
+
     // Original NetCDFs: the first and last day of the files
     const filesTimeRange = originalNetcdfsCoverage?.timeRange;
 
@@ -333,6 +340,9 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
     } else if (pmtilesDayjs) {
       start = pmtilesDayjs.minDate;
       end = pmtilesDayjs.maxDate;
+    } else if (griddedDayjs) {
+      start = griddedDayjs.minDate;
+      end = griddedDayjs.maxDate;
     } else {
       start = dateDefault.min;
       end = getAppMaxDate();
@@ -353,6 +363,7 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
     isWMSAvailable,
     selectedMapLayerId,
     pmtilesPeriodRange,
+    selectedGriddedProduct,
     originalNetcdfsCoverage,
   ]);
 
