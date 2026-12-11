@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { Provider } from "react-redux";
@@ -60,7 +60,7 @@ vi.mock("@/app/store/hooks", async (importOriginal) => {
 });
 
 import DownloadWFSCard from "@/pages/detail-page/features/download/DownloadWFSCard";
-import useWFSDownload from "@/hooks/useWFSDownload";
+import useWFSDownload, { DownloadStatus } from "@/hooks/useWFSDownload";
 import useEstimateSize from "@/hooks/useEstimateSize";
 import { useAppDispatch } from "@/app/store/hooks";
 import store from "@/app/store/store";
@@ -459,6 +459,52 @@ describe("DownloadWFSCard", () => {
             "IMOS_-_Argo_Profiles-imos_layer_two.csv",
           ]);
         });
+    });
+  });
+
+  describe("download status toast", () => {
+    const ERROR_MESSAGE =
+      "The time filter can't be applied to this download because of a data issue.";
+    const SUPPORT_LINK_TEST_ID = "download-support-email-link";
+
+    // The card opens the toast through the callback it gives the hook
+    let openToast: (() => void) | undefined;
+    const mockDownloadStatus = (status: DownloadStatus, message: string) =>
+      vi.mocked(useWFSDownload).mockImplementation((onCallback) => {
+        openToast = onCallback;
+        return {
+          downloadingStatus: status,
+          downloadedBytes: 0,
+          progressMessage: message,
+          startDownload: mockStartDownload,
+          cancelDownload: mockCancelDownload,
+          isDownloading: false,
+        } as any;
+      });
+
+    it("should add the support email link to an error", async () => {
+      mockDownloadStatus(DownloadStatus.ERROR, ERROR_MESSAGE);
+      renderComponent();
+      act(() => openToast?.());
+
+      const alert = await screen.findByTestId("download-status-alert");
+      expect(alert).toHaveTextContent(ERROR_MESSAGE);
+      expect(alert).toHaveTextContent("Please contact info@aodn.org.au.");
+      expect(screen.getByTestId(SUPPORT_LINK_TEST_ID)).toHaveAttribute(
+        "href",
+        "mailto:info@aodn.org.au"
+      );
+    });
+
+    it("should not add the support email link when the download completes", async () => {
+      mockDownloadStatus(DownloadStatus.COMPLETED, "Download completed");
+      renderComponent();
+      act(() => openToast?.());
+
+      await screen.findByTestId("download-status-alert");
+      expect(
+        screen.queryByTestId(SUPPORT_LINK_TEST_ID)
+      ).not.toBeInTheDocument();
     });
   });
 });

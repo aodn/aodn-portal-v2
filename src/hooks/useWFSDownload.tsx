@@ -334,16 +334,21 @@ const useWFSDownload = (onCallback?: () => void) => {
         }
 
         let downloadCompleted = false;
+        // The server sent its own error. Its message tells the user why.
+        let serverErrorReceived = false;
 
         await consumeSSEStream(responseStream, async (eventType, data) => {
           await processSSEData(eventType, data as SSEEventData, layerName);
           if (eventType === EventName.DOWNLOAD_COMPLETE) {
             downloadCompleted = true;
+          } else if (eventType === EventName.ERROR) {
+            serverErrorReceived = true;
           }
         });
 
-        // Only show error if we haven't successfully completed the download
-        if (!downloadCompleted) {
+        // The stream closed with no result and no error, so show a general
+        // error. Keep the server's message if it sent one.
+        if (!downloadCompleted && !serverErrorReceived) {
           setDownloadingStatus(DownloadStatus.ERROR);
           setProgressMessage(
             "Download incomplete - connection closed unexpectedly"
