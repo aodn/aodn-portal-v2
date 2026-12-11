@@ -850,7 +850,8 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
                     <SpatialSelectionTool
                       onChangeFeatures={handleFeaturesChange}
                       features={drawFeatures}
-                      showPointTool
+                      // Disable Point subset for now
+                      showPointTool={import.meta.env.MODE !== "prod"}
                     />
                   }
                 />

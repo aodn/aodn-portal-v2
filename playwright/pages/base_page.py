@@ -31,6 +31,9 @@ class BasePage:
         React Router v7 wraps client navigations in startTransition, so the
         URL/hero can lag the click; wait for the landing marker before return.
         """
+        # A closing MUI menu keeps an invisible backdrop over the page.
+        # A forced click can hit it. Wait for the menu to go first.
+        expect(self.page.locator('.MuiPopover-root')).to_have_count(0)
         self.page.get_by_test_id('aodn-home-link').first.click(force=True)
         expect(self.page.get_by_test_id('hero-text')).to_be_visible()
 
