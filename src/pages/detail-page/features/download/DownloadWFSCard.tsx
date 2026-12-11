@@ -1,8 +1,10 @@
 import { FC, useCallback, useContext, useEffect, useState } from "react";
 import {
   Alert,
+  Box,
   Grid,
   LinearProgress,
+  Link,
   Snackbar,
   Stack,
   Typography,
@@ -40,6 +42,9 @@ import { sortDatasetOptions } from "@/utils/DatasetOptionUtils";
 import { formatBytes } from "@/utils/Helpers";
 import { buildDownloadFileName } from "@/utils/DownloadFileNameUtils";
 import DownloadSourceChip from "./DownloadSourceChip";
+import { imosInfoDefault } from "@/components/common/constants";
+
+const SUPPORT_EMAIL = imosInfoDefault.EMAIL.RECIPIENT;
 
 // Currently only CSV is supported for WFS downloading
 // TODO:the format options will be fetched from the backend in the future
@@ -122,6 +127,7 @@ const DownloadWFSCard: FC<DownloadWFSCardProps> = ({
   };
 
   const downloadBlocked = isDownloadBlocked(estimateState);
+  const isDownloadError = downloadingStatus === DownloadStatus.ERROR;
   const dispatch = useAppDispatch();
   const { enableGeoServerWhiteList } = useContext(AdminScreenContext);
   const [dataSelectOptions, setDataSelectOptions] = useState<SelectItem[]>([]);
@@ -356,7 +362,8 @@ const DownloadWFSCard: FC<DownloadWFSCardProps> = ({
       <Snackbar
         anchorOrigin={{ vertical: "top", horizontal: "center" }}
         open={snackbarOpen}
-        autoHideDuration={5000}
+        // An error stays until closed, so the user can click the email
+        autoHideDuration={isDownloadError ? null : 5000}
         onClose={(_, reason) => {
           // Only close on timeout or explicit close, not on clickaway
           // This prevents the snackbar from closing when user clicks cancelDownload button
@@ -368,7 +375,7 @@ const DownloadWFSCard: FC<DownloadWFSCardProps> = ({
         <Alert
           onClose={() => setSnackbarOpen(false)}
           severity={
-            downloadingStatus === DownloadStatus.ERROR
+            isDownloadError
               ? "error"
               : downloadingStatus === DownloadStatus.COMPLETED
                 ? "success"
@@ -379,6 +386,20 @@ const DownloadWFSCard: FC<DownloadWFSCardProps> = ({
           data-testid="download-status-alert"
         >
           {progressMessage || downloadingStatus}
+          {isDownloadError && (
+            <Box component="span" sx={{ display: "block" }}>
+              Please contact{" "}
+              <Link
+                href={`mailto:${SUPPORT_EMAIL}`}
+                color="inherit"
+                underline="always"
+                data-testid="download-support-email-link"
+              >
+                {SUPPORT_EMAIL}
+              </Link>
+              .
+            </Box>
+          )}
         </Alert>
       </Snackbar>
     </Stack>

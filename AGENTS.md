@@ -121,6 +121,9 @@ Page layout: `<Page>.tsx` composes; `layout/` = where things render;
 - Mock HTTP with MSW, not by mocking axios. Handlers are in
   `src/__mocks__/handlers.ts`, fixtures in `src/__mocks__/data/`, and helpers in
   `src/__mocks__/utils/`. New API behaviour needs a handler there.
+  Exception: SSE download calls (fetch adapter, stream response) hang under
+  MSW in jsdom; stub `ogcAxiosWithRetry.post` with a `ReadableStream` (see
+  `src/hooks/__test__/useWFSDownload.test.tsx`).
 - `src/setupTests.ts` stubs `ResizeObserver`/`IntersectionObserver` and
   globally mocks `hooks/useUrlReachable` (returns `false`),
   `analytics/customEventTracker` (`trackCustomEvent`),
