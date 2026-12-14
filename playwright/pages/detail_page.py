@@ -39,6 +39,9 @@ class DetailPage(BasePage):
         self.download_status_alert = self.page.get_by_test_id(
             'download-status-alert'
         )
+        self.download_support_email_link = self.page.get_by_test_id(
+            'download-support-email-link'
+        )
         self.download_dialog = self.page.get_by_test_id('download-dialog')
         self.download_email_input = self.page.get_by_test_id(
             'download-email-input'
