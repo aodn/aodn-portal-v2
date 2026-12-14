@@ -20,6 +20,7 @@ import { TestHelper } from "../../../../common/test/helper";
 import {
   MapMouseEvent,
   MapMouseEventType,
+  MapTouchEvent,
   Popup,
   RasterTileSource,
 } from "mapbox-gl";
@@ -119,6 +120,9 @@ const DEFAULT_WMS_MAP_CONFIG: GeoServerLayerConfig = {
   ],
   opacity: 1.0,
 };
+
+// A click this soon after a tap comes from the same tap.
+const TAP_CLICK_GAP_MS = 400;
 
 // Helper functions to generate consistent IDs
 const getLayerId = (id: string | undefined) => `${id}-geo-server-layer`;
@@ -525,7 +529,7 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
       );
     };
 
-    const handlePopup = (event: MapMouseEvent) => {
+    const handlePopup = (event: MapMouseEvent | MapTouchEvent) => {
       // Suppress feature popup while drawing bbox/polygon selection
       if (!map || isMapDrawModeActive(map)) return;
 
@@ -586,6 +590,36 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
         });
     };
 
+    // On phones, MapboxDraw stops the click that follows a tap, so a tap
+    // opens the popup by itself.
+    let tapStart: { x: number; y: number } | undefined;
+    let lastTapAt = 0;
+
+    const onTouchStart = (event: MapTouchEvent) => {
+      // Two fingers is a pinch, not a tap.
+      tapStart = event.points.length === 1 ? event.point : undefined;
+    };
+
+    const onTouchEnd = (event: MapTouchEvent) => {
+      const start = tapStart;
+      tapStart = undefined;
+      if (!start || event.points.length !== 1) return;
+      // The finger moved too far, so it was a pan.
+      const moved = Math.hypot(
+        event.point.x - start.x,
+        event.point.y - start.y
+      );
+      if (moved > MapDefaultConfig.CLICK_TOLERANCE) return;
+      lastTapAt = Date.now();
+      handlePopup(event);
+    };
+
+    const onClick = (event: MapMouseEvent) => {
+      // Some browsers still send a click after the tap. Skip it.
+      if (Date.now() - lastTapAt < TAP_CLICK_GAP_MS) return;
+      handlePopup(event);
+    };
+
     const onDrawInteractionChange = () => {
       if (isMapDrawModeActive(map)) {
         cleanPopup();
@@ -593,9 +627,11 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
     };
 
     if (map) {
-      // Register click handler if layer should be visible
+      // Register click and tap handlers if layer should be visible
       if (visible) {
-        map?.on<MapMouseEventType>(MapEventEnum.CLICK, handlePopup);
+        map?.on<MapMouseEventType>(MapEventEnum.CLICK, onClick);
+        map.on("touchstart", onTouchStart);
+        map.on("touchend", onTouchEnd);
       }
 
       map.on("draw.modechange", onDrawInteractionChange);
@@ -620,7 +656,9 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
       });
     }
     return () => {
-      map?.off<MapMouseEventType>(MapEventEnum.CLICK, handlePopup);
+      map?.off<MapMouseEventType>(MapEventEnum.CLICK, onClick);
+      map?.off("touchstart", onTouchStart);
+      map?.off("touchend", onTouchEnd);
       map?.off("draw.modechange", onDrawInteractionChange);
       map?.off("draw.selectionchange", onDrawInteractionChange);
       cleanPopup();

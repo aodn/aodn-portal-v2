@@ -34,6 +34,9 @@ export const MapDefaultConfig = {
   MAX_ZOOM: 12,
   PROJECTION: "equirectangular",
   DEFAULT_STYLE: 3,
+  // Mapbox default 3px is too tight for a finger tap. A larger move still
+  // counts as a click, not a pan.
+  CLICK_TOLERANCE: 15,
   BBOX_ENDPOINTS: AUSTRALIA_BBOX_ENDPOINTS,
   DEFAULT_POPUP: {
     closeButton: true,
