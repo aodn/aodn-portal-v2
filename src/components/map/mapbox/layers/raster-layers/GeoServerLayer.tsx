@@ -48,7 +48,11 @@ import MapLayerSelect from "../../component/MapLayerSelect";
 import { OGCCollection } from "@/app/store/OGCCollectionDefinitions";
 import { ErrorResponse } from "@/utils/ErrorBoundary";
 import { SelectItem } from "../../../../common/dropdown/CommonSelect";
-import { boundingBoxInEpsg3857, isMapDrawModeActive } from "@/utils/MapUtils";
+import {
+  boundingBoxInEpsg3857,
+  isMapDrawModeActive,
+  panPopupIntoView,
+} from "@/utils/MapUtils";
 import { checkEmptyArray } from "@/utils/Helpers";
 import AdminScreenContext from "../../../../admin/AdminScreenContext";
 import { HttpStatusCode } from "axios";
@@ -581,6 +585,8 @@ const GeoServerLayer: FC<GeoServerLayerProps> = ({
                 .setLngLat(event.lngLat)
                 .setDOMContent(popupContainer)
                 .addTo(map);
+              // A wide table can push part of the popup off the map
+              panPopupIntoView(map, popupRef.current);
             }, 0);
           }
         })

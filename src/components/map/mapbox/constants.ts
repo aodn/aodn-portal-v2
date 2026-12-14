@@ -24,6 +24,9 @@ export const AUSTRALIA_BBOX_ENDPOINTS = {
 export const AUSTRALIA_CENTER_LNG =
   (AUSTRALIA_BBOX_ENDPOINTS.WEST_LON + AUSTRALIA_BBOX_ENDPOINTS.EAST_LON) / 2;
 
+// Space between a popup and the map edge
+const POPUP_EDGE_GAP = 10;
+
 export const MapDefaultConfig = {
   // Magic number, try and error by experience
   DEBOUNCE_BEFORE_EVENT_FIRE: 300,
@@ -38,10 +41,12 @@ export const MapDefaultConfig = {
   // counts as a click, not a pan.
   CLICK_TOLERANCE: 15,
   BBOX_ENDPOINTS: AUSTRALIA_BBOX_ENDPOINTS,
+  POPUP_EDGE_GAP,
   DEFAULT_POPUP: {
     closeButton: true,
     closeOnClick: false,
-    maxWidth: "500px",
+    // Never wider than the map, so it fits on a phone. 100% is the map width.
+    maxWidth: `min(500px, 100% - ${2 * POPUP_EDGE_GAP}px)`,
     offset: [0, -5],
   } as PopupOptions,
 };
