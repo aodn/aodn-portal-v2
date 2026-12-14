@@ -1,5 +1,5 @@
-// Viewer-request function on /details/*: portal-beta.aodn.org.au redirects
-// permanently to the same path on portal.aodn.org.au. On the portal host,
+// Viewer-request function on /details/*: an alias host redirects permanently
+// to the same path on that environment's portal origin. On a portal host,
 // crawlers get the pre-rendered page and real users get the app shell. This
 // is the only copy of the crawler list.
 const CRAWLER_TOKENS = [
@@ -21,8 +21,12 @@ const CRAWLER_TOKENS = [
 ];
 const CRAWLER_UA_PATTERN = new RegExp(CRAWLER_TOKENS.join("|"), "i");
 
-const BETA_HOST = "portal-beta.aodn.org.au";
-const PORTAL_ORIGIN = "https://portal.aodn.org.au";
+const PORTAL_ALIAS = {
+  "portal-beta.aodn.org.au": "https://portal.aodn.org.au",
+  "portal-production.aodn.org.au": "https://portal.aodn.org.au",
+  "portal-edge.edge.aodn.org.au": "https://portal.edge.aodn.org.au",
+  "portal-staging.staging.aodn.org.au": "https://portal.staging.aodn.org.au",
+};
 
 // CloudFront supplies decoded query values. Encode them so Location keeps
 // the request's query string.
@@ -55,13 +59,14 @@ function handler(event) {
 
   // Run before the user-agent rewrite so Location keeps /details/<uuid>,
   // not the internal /prerender or /index.html path.
-  if (host === BETA_HOST) {
+  const origin = PORTAL_ALIAS[host];
+  if (origin) {
     return {
       statusCode: 301,
       statusDescription: "Moved Permanently",
       headers: {
         location: {
-          value: PORTAL_ORIGIN + request.uri + queryString(request.querystring),
+          value: origin + request.uri + queryString(request.querystring),
         },
       },
     };

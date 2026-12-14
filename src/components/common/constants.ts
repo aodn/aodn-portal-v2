@@ -24,6 +24,15 @@ const dateDefault = {
   },
 };
 
+// Alias host → public origin. main.tsx uses this for the browser redirect.
+// The CloudFront function's PORTAL_ALIAS is the same map.
+const portalAlias: Record<string, string> = {
+  "portal-beta.aodn.org.au": "https://portal.aodn.org.au",
+  "portal-production.aodn.org.au": "https://portal.aodn.org.au",
+  "portal-edge.edge.aodn.org.au": "https://portal.edge.aodn.org.au",
+  "portal-staging.staging.aodn.org.au": "https://portal.staging.aodn.org.au",
+};
+
 const pageDefault = {
   error: "/error",
   degraded: "/degraded",
@@ -100,6 +109,7 @@ const imosInfoDefault = {
 };
 
 export {
+  portalAlias,
   allenCoralAtlasDefault,
   dateDefault,
   pageDefault,

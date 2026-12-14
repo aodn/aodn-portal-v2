@@ -8,6 +8,7 @@ import { describe, expect, test } from "vitest";
 import fs from "fs";
 import path from "path";
 import vm from "vm";
+import { portalAlias } from "@/components/common/constants";
 import { CRAWLER_UA, PRERENDER_DETAILS_DIR } from "../constants";
 
 const FUNCTION_FILE = path.resolve(
@@ -143,7 +144,7 @@ describe("route by user agent", () => {
     expect(handler(event)).toBe(event.request);
   });
 
-  test("redirects portal-beta detail URLs to the same portal path", () => {
+  test("keeps the alias query string on the redirect", () => {
     const beta = request("/details/abc-123", GOOGLEBOT);
     beta.headers.host = { value: "portal-beta.aodn.org.au" };
     beta.querystring = {
@@ -153,23 +154,32 @@ describe("route by user agent", () => {
 
     const redirect = handler({ request: beta }) as unknown as Redirect;
 
-    expect(redirect).toEqual({
-      statusCode: 301,
-      statusDescription: "Moved Permanently",
-      headers: {
-        location: {
-          value:
-            "https://portal.aodn.org.au/details/abc-123" +
-            "?q=a%26b&tag=one&tag=two",
-        },
-      },
-    });
+    expect(redirect.headers.location.value).toBe(
+      "https://portal.aodn.org.au/details/abc-123?q=a%26b&tag=one&tag=two"
+    );
     expect(beta.uri).toBe("/details/abc-123");
   });
 
-  test("still rewrites portal.aodn.org.au by user agent", () => {
+  test.each(Object.entries(portalAlias))(
+    "redirects %s to %s",
+    (aliasHost, origin) => {
+      const alias = request("/details/abc-123", GOOGLEBOT);
+      alias.headers.host = { value: aliasHost };
+
+      const redirect = handler({ request: alias }) as unknown as Redirect;
+
+      expect(redirect.statusCode).toBe(301);
+      expect(redirect.headers.location.value).toBe(`${origin}/details/abc-123`);
+    }
+  );
+
+  test.each([
+    "portal.aodn.org.au",
+    "portal.edge.aodn.org.au",
+    "portal.staging.aodn.org.au",
+  ])("still rewrites %s by user agent", (host) => {
     const portal = request("/details/abc-123", GOOGLEBOT);
-    portal.headers.host = { value: "portal.aodn.org.au" };
+    portal.headers.host = { value: host };
 
     expect(handler({ request: portal }).uri).toBe(
       `/${PRERENDER_DETAILS_DIR}/abc-123/index.html`

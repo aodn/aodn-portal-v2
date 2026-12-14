@@ -3,16 +3,15 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import store from "@/app/store/store";
+import { portalAlias } from "@/components/common/constants";
 import "./index.css";
 import "./styles/fontsRC8";
 
 // Bookmarks and shared links. The hash is only available here; the CloudFront
-// 301 on /details/* covers the path and query for crawlers. Both values come
-// from this build. An empty or missing beta host skips the redirect.
-const portalOrigin = import.meta.env.VITE_PORTAL_ORIGIN?.replace(/\/$/, "");
-const betaHost = import.meta.env.VITE_PORTAL_BETA_HOST?.trim().toLowerCase();
+// 301 on /details/* covers the path and query for crawlers.
+const portalOrigin = portalAlias[window.location.hostname];
 
-if (portalOrigin && betaHost && window.location.hostname === betaHost) {
+if (portalOrigin) {
   const { pathname, search, hash } = window.location;
   window.location.replace(`${portalOrigin}${pathname}${search}${hash}`);
 } else {
