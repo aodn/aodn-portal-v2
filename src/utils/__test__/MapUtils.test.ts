@@ -8,11 +8,12 @@ import {
   isMapDrawModeActive,
   MAP_DRAW_INTERACTION_FLAG,
   overallBoundingBox,
+  panPopupIntoView,
   setMapDrawInteractionActive,
   unwrapRingLongitudes,
 } from "../MapUtils";
 import { FONT_FAMILIES } from "@/styles/fontsRC8";
-import { Map as MapboxMap } from "mapbox-gl";
+import { Map as MapboxMap, Popup } from "mapbox-gl";
 import MapboxDraw from "@mapbox/mapbox-gl-draw";
 
 const DRAW_RECTANGLE_MODE = "draw_rectangle";
@@ -486,6 +487,59 @@ describe("MapUtils", () => {
 
     it("handles an empty ring", () => {
       expect(unwrapRingLongitudes([])).toEqual([]);
+    });
+  });
+
+  describe("panPopupIntoView", () => {
+    const rect = (left: number, top: number, width: number, height: number) =>
+      ({
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+      }) as DOMRect;
+
+    // A phone sized map, 360 x 588
+    const createMap = (moving = false) =>
+      ({
+        isMoving: vi.fn(() => moving),
+        once: vi.fn(),
+        panBy: vi.fn(),
+        getContainer: () => ({
+          getBoundingClientRect: () => rect(0, 0, 360, 588),
+        }),
+      }) as unknown as MapboxMap;
+
+    const createPopup = (box: DOMRect) =>
+      ({
+        isOpen: () => true,
+        getElement: () => ({ getBoundingClientRect: () => box }),
+      }) as unknown as Popup;
+
+    it("pans left when the popup sticks out on the right", () => {
+      const map = createMap();
+      // Right edge is 440. It must be 350 to keep the 10px gap.
+      panPopupIntoView(map, createPopup(rect(100, 50, 340, 300)));
+      expect(map.panBy).toHaveBeenCalledWith([90, 0]);
+    });
+
+    it("pans right and down when the popup sticks out on the left and top", () => {
+      const map = createMap();
+      panPopupIntoView(map, createPopup(rect(-30, -20, 300, 300)));
+      expect(map.panBy).toHaveBeenCalledWith([-40, -30]);
+    });
+
+    it("does not pan when the popup is inside the map", () => {
+      const map = createMap();
+      panPopupIntoView(map, createPopup(rect(10, 10, 340, 300)));
+      expect(map.panBy).not.toHaveBeenCalled();
+    });
+
+    it("waits for the map to stop moving", () => {
+      const map = createMap(true);
+      panPopupIntoView(map, createPopup(rect(100, 50, 340, 300)));
+      expect(map.panBy).not.toHaveBeenCalled();
+      expect(map.once).toHaveBeenCalledWith("moveend", expect.any(Function));
     });
   });
 });

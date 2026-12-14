@@ -3,6 +3,7 @@ import {
   LngLatBoundsLike,
   Map as MapboxMap,
   MercatorCoordinate,
+  Popup,
 } from "mapbox-gl";
 import { Position } from "geojson";
 import { OGCCollection } from "@/app/store/OGCCollectionDefinitions";
@@ -344,4 +345,33 @@ export const boundingBoxInEpsg3857 = (map: MapboxMap) => {
     return [minX, minY, maxX, maxY].join(",");
   }
   return undefined;
+};
+
+/**
+ * Pan the map so the whole popup is inside the map. Mapbox puts a wide popup
+ * beside the clicked point, so part of it can be outside the map.
+ */
+export const panPopupIntoView = (map: MapboxMap, popup: Popup) => {
+  // While the map moves, mapbox places the popup later. Wait for it.
+  if (map.isMoving()) {
+    map.once("moveend", () => panPopupIntoView(map, popup));
+    return;
+  }
+  const element = popup.getElement();
+  if (!popup.isOpen() || !element) return;
+
+  const gap = MapDefaultConfig.POPUP_EDGE_GAP;
+  const mapBox = map.getContainer().getBoundingClientRect();
+  const box = element.getBoundingClientRect();
+  // How far the popup sticks out. Below zero means out on the start side.
+  const overflow = (start: number, end: number, min: number, max: number) => {
+    if (start < min + gap) return start - (min + gap);
+    if (end > max - gap) return end - (max - gap);
+    return 0;
+  };
+  const dx = overflow(box.left, box.right, mapBox.left, mapBox.right);
+  const dy = overflow(box.top, box.bottom, mapBox.top, mapBox.bottom);
+  if (dx !== 0 || dy !== 0) {
+    map.panBy([dx, dy]);
+  }
 };
