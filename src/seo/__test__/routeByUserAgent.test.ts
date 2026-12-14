@@ -15,7 +15,19 @@ const FUNCTION_FILE = path.resolve(
   "../../../artifacts/functions/cloudfront/aodn_portal_frontend_route_by_user_agent.js"
 );
 
-type Request = { uri: string; headers: Record<string, { value: string }> };
+type QueryItem = { value: string; multiValue?: { value: string }[] };
+
+type Request = {
+  uri: string;
+  headers: Record<string, { value: string }>;
+  querystring?: Record<string, QueryItem>;
+};
+
+type Redirect = {
+  statusCode: number;
+  statusDescription: string;
+  headers: { location: { value: string } };
+};
 
 // CloudFront Functions have no module system: the file declares a global
 // `handler`, so run it in a bare context and pick the function up from there.
@@ -129,5 +141,38 @@ describe("route by user agent", () => {
   test("returns the request object CloudFront expects", () => {
     const event = { request: request("/details/abc-123", GOOGLEBOT) };
     expect(handler(event)).toBe(event.request);
+  });
+
+  test("redirects portal-beta detail URLs to the same portal path", () => {
+    const beta = request("/details/abc-123", GOOGLEBOT);
+    beta.headers.host = { value: "portal-beta.aodn.org.au" };
+    beta.querystring = {
+      q: { value: "a&b" },
+      tag: { multiValue: [{ value: "one" }, { value: "two" }] },
+    };
+
+    const redirect = handler({ request: beta }) as unknown as Redirect;
+
+    expect(redirect).toEqual({
+      statusCode: 301,
+      statusDescription: "Moved Permanently",
+      headers: {
+        location: {
+          value:
+            "https://portal.aodn.org.au/details/abc-123" +
+            "?q=a%26b&tag=one&tag=two",
+        },
+      },
+    });
+    expect(beta.uri).toBe("/details/abc-123");
+  });
+
+  test("still rewrites portal.aodn.org.au by user agent", () => {
+    const portal = request("/details/abc-123", GOOGLEBOT);
+    portal.headers.host = { value: "portal.aodn.org.au" };
+
+    expect(handler({ request: portal }).uri).toBe(
+      `/${PRERENDER_DETAILS_DIR}/abc-123/index.html`
+    );
   });
 });
