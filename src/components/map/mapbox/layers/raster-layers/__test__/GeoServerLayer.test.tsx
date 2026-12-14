@@ -170,6 +170,105 @@ describe("GeoServerLayer", () => {
     });
   });
 
+  describe("phone tap", () => {
+    type Point = { x: number; y: number };
+
+    beforeEach(() => {
+      mockMap.getCanvas = () => ({
+        width: 800,
+        height: 600,
+        clientWidth: 800,
+        clientHeight: 600,
+      });
+      mockMap.getBounds = () => ({
+        getSouthWest: () => ({ lng: 144.82, lat: -38.21 }),
+        getNorthEast: () => ({ lng: 145.31, lat: -37.98 }),
+      });
+      mocks.axiosInstance.get.mockImplementation((url: string) => {
+        if (url.includes("wms_layers")) {
+          return Promise.resolve({
+            data: [{ name: "test_layer", title: "Test Layer", queryable: "0" }],
+          });
+        }
+        if (url.includes("wms_fields")) {
+          return Promise.resolve({ data: [] });
+        }
+        return Promise.resolve({ data: {} });
+      });
+    });
+
+    const getHandler = (event: string) =>
+      mockMap.on.mock.calls
+        .filter((call: unknown[]) => call[0] === event)
+        .at(-1)?.[1] as (event: object) => void;
+
+    const touch = (event: string, point: Point) =>
+      getHandler(event)({
+        points: [point],
+        point,
+        lngLat: { lng: 145, lat: -38 },
+      });
+
+    const featureCalls = () =>
+      mocks.axiosInstance.get.mock.calls.filter((call: unknown[]) =>
+        String(call[0]).includes("wms_map_feature")
+      );
+
+    it("opens the popup on a tap", async () => {
+      renderComponent();
+
+      act(() => {
+        touch("touchstart", { x: 100, y: 100 });
+        // A finger moves a little during a tap.
+        touch("touchend", { x: 105, y: 103 });
+      });
+
+      await waitFor(() => {
+        expect(featureCalls()).toHaveLength(1);
+      });
+      expect(featureCalls()[0][1].params).toEqual(
+        expect.objectContaining({ x: 105, y: 103 })
+      );
+    });
+
+    it("ignores a pan", async () => {
+      renderComponent();
+
+      act(() => {
+        // The finger moves far, so this is a pan.
+        touch("touchstart", { x: 100, y: 100 });
+        touch("touchend", { x: 160, y: 100 });
+        // A real tap after the pan.
+        touch("touchstart", { x: 300, y: 200 });
+        touch("touchend", { x: 300, y: 200 });
+      });
+
+      await waitFor(() => {
+        expect(featureCalls()).toHaveLength(1);
+      });
+      expect(featureCalls()[0][1].params).toEqual(
+        expect.objectContaining({ x: 300, y: 200 })
+      );
+    });
+
+    it("skips the click that follows a tap", async () => {
+      renderComponent();
+
+      act(() => {
+        touch("touchstart", { x: 100, y: 100 });
+        touch("touchend", { x: 100, y: 100 });
+        getHandler(MapEventEnum.CLICK)({
+          point: { x: 100, y: 100 },
+          lngLat: { lng: 145, lat: -38 },
+        });
+      });
+
+      await waitFor(() => {
+        expect(featureCalls()).toHaveLength(1);
+      });
+    });
+  });
+
   it("should fetch layers and fields and add mapbox layer", async () => {
     mocks.axiosInstance.get.mockImplementation((url: string) => {
       if (url.includes("wms_layers")) {
