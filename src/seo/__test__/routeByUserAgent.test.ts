@@ -149,7 +149,10 @@ describe("route by user agent", () => {
     beta.headers.host = { value: "portal-beta.aodn.org.au" };
     beta.querystring = {
       q: { value: "a&b" },
-      tag: { multiValue: [{ value: "one" }, { value: "two" }] },
+      tag: {
+        value: "one",
+        multiValue: [{ value: "one" }, { value: "two" }],
+      },
     };
 
     const redirect = handler({ request: beta }) as unknown as Redirect;
