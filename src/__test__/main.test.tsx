@@ -3,13 +3,26 @@ import { portalAlias } from "virtual:portal-alias";
 
 const mocks = vi.hoisted(() => ({
   createRoot: vi.fn(() => ({ render: vi.fn() })),
+  appImports: 0,
+  storeImports: 0,
 }));
 
 vi.mock("react-dom/client", () => ({
   createRoot: mocks.createRoot,
 }));
-vi.mock("../app/App", () => ({ default: () => null }));
-vi.mock("@/app/store/store", () => ({ default: {} }));
+// Getters run on each import, including when Vitest has cached the module.
+vi.mock("../app/App", () => ({
+  get default() {
+    mocks.appImports += 1;
+    return () => null;
+  },
+}));
+vi.mock("@/app/store/store", () => ({
+  get default() {
+    mocks.storeImports += 1;
+    return {};
+  },
+}));
 vi.mock("../index.css", () => ({}));
 vi.mock("../styles/fontsRC8", () => ({}));
 
@@ -30,6 +43,8 @@ describe("browser alias redirect", () => {
   beforeEach(() => {
     vi.resetModules();
     mocks.createRoot.mockClear();
+    mocks.appImports = 0;
+    mocks.storeImports = 0;
     document.body.innerHTML = "";
   });
 
@@ -52,6 +67,8 @@ describe("browser alias redirect", () => {
       expect(replace).toHaveBeenCalledWith(
         `${origin}/details/abc-123?q=a&b#layer`
       );
+      expect(mocks.appImports).toBe(0);
+      expect(mocks.storeImports).toBe(0);
       expect(mocks.createRoot).not.toHaveBeenCalled();
     }
   );
@@ -68,6 +85,8 @@ describe("browser alias redirect", () => {
     await loadMain();
 
     expect(replace).not.toHaveBeenCalled();
+    expect(mocks.appImports).toBe(1);
+    expect(mocks.storeImports).toBe(1);
     expect(mocks.createRoot).toHaveBeenCalledWith(
       document.getElementById("root")
     );

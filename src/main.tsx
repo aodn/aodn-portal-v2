@@ -1,8 +1,6 @@
-import App from "./app/App";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
-import store from "@/app/store/store";
 import { portalAlias } from "virtual:portal-alias";
 import "./index.css";
 import "./styles/fontsRC8";
@@ -15,6 +13,9 @@ if (portalOrigin) {
   const { pathname, search, hash } = window.location;
   window.location.replace(`${portalOrigin}${pathname}${search}${hash}`);
 } else {
+  // An alias host navigates away. Load the app only when this page stays.
+  const { default: App } = await import("./app/App");
+  const { default: store } = await import("@/app/store/store");
   const rootElement = document.getElementById("root");
 
   if (!rootElement) {
