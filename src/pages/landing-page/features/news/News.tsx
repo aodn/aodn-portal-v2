@@ -1,15 +1,21 @@
-import { FC, useState } from "react";
+import { FC, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Box, Button, Grid, Stack, Typography, alpha } from "@mui/material";
 import { portalTheme } from "@/styles";
 import {
   FEATURED_CONTRIBUTORS,
+  FEATURED_DATASETS_SECTION,
+  FEATURED_PARAM,
   NEWS_CARDS_DATA,
   NewsCardData,
+  SECTION_PARAM,
   getNewsCards,
   getFeaturedGroup,
 } from "@/pages/landing-page/features/news/constants";
 import useNewsCardStatuses from "@/pages/landing-page/features/news/useNewsCardStatuses";
+import useBreakpoint from "@/hooks/useBreakpoint";
+import useScrollToElement from "@/hooks/useScrollToElement";
+import { HEADER_HEIGHT, HEADER_HEIGHT_MOBILE } from "@/app/layout/constant";
 import NewsCard from "@/pages/landing-page/features/news/components/NewsCard";
 import { SearchKeys } from "@/components/search/constants";
 
@@ -25,11 +31,42 @@ interface NewsProps {
 }
 
 const News: FC<NewsProps> = ({ cards = NEWS_CARDS_DATA }) => {
-  const [searchParams] = useSearchParams();
-  const featured = getFeaturedGroup(searchParams.get("featured"), cards);
-  const [selected, setSelected] = useState(featured ?? SearchKeys.IMOS);
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The URL holds the selected tab, so users can share it
+  const selected =
+    getFeaturedGroup(searchParams.get(FEATURED_PARAM), cards) ??
+    SearchKeys.IMOS;
+  const scrollToSection =
+    searchParams.get(SECTION_PARAM) === FEATURED_DATASETS_SECTION;
   const statuses = useNewsCardStatuses(cards);
+  const { isMobile } = useBreakpoint();
+  // Stop below the sticky header so the whole section shows
+  const { scrollToElement, elementRef } = useScrollToElement({
+    offset: isMobile ? HEADER_HEIGHT_MOBILE : HEADER_HEIGHT,
+    behavior: "instant",
+  });
   const white = portalTheme.palette.common.white;
+
+  // Replace, not push, so tab clicks add no Back steps
+  const selectTab = (group: SearchKeys) =>
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set(FEATURED_PARAM, group);
+        return next;
+      },
+      { replace: true, preventScrollReset: true }
+    );
+
+  // ?section= (added by "Back to Home" from a featured dataset) scrolls here
+  // when the page opens. Tab clicks keep it but do not scroll again. The frame
+  // wait lets the route's scroll to top run first.
+  useEffect(() => {
+    if (!scrollToSection) return;
+    const frame = requestAnimationFrame(() => scrollToElement());
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollToSection]);
 
   const tabSx = {
     display: "inline-flex",
@@ -76,6 +113,7 @@ const News: FC<NewsProps> = ({ cards = NEWS_CARDS_DATA }) => {
   return (
     <Box
       component="section"
+      ref={elementRef}
       aria-label="Featured Datasets"
       sx={{
         py: { xs: 4, sm: 6 },
@@ -125,7 +163,7 @@ const News: FC<NewsProps> = ({ cards = NEWS_CARDS_DATA }) => {
       >
         <Button
           aria-current={selected === SearchKeys.IMOS || undefined}
-          onClick={() => setSelected(SearchKeys.IMOS)}
+          onClick={() => selectTab(SearchKeys.IMOS)}
           disabled={getNewsCards(SearchKeys.IMOS, cards).length === 0}
           sx={getTabSx(SearchKeys.IMOS)}
         >
@@ -135,7 +173,7 @@ const News: FC<NewsProps> = ({ cards = NEWS_CARDS_DATA }) => {
           <Button
             key={organisation.datasetGroup}
             aria-current={selected === organisation.datasetGroup || undefined}
-            onClick={() => setSelected(organisation.datasetGroup)}
+            onClick={() => selectTab(organisation.datasetGroup)}
             disabled={
               getNewsCards(organisation.datasetGroup, cards).length === 0
             }

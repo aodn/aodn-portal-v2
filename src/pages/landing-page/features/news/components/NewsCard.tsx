@@ -1,9 +1,14 @@
 import { FC } from "react";
+import { Link as RouterLink } from "react-router-dom";
 import { Box, Button, CardMedia, Typography, alpha } from "@mui/material";
 import EastIcon from "@mui/icons-material/East";
 import { portalTheme } from "@/styles";
-import { NewsCardData } from "@/pages/landing-page/features/news/constants";
+import {
+  NewsCardData,
+  getFeaturedSectionSearch,
+} from "@/pages/landing-page/features/news/constants";
 import { DatasetStatus } from "@/app/store/datasetEnums";
+import { pageReferer } from "@/components/common/constants";
 
 interface NewsCardProps {
   news: NewsCardData;
@@ -18,6 +23,11 @@ const STATUS_LABEL: Record<DatasetStatus, string> = {
 
 const NewsCard: FC<NewsCardProps> = ({ news, status }) => {
   const white = portalTheme.palette.common.white;
+  // "Back to Home" on the detail page uses this to return to this tab
+  const linkState = {
+    referer: pageReferer.LANDING_PAGE_REFERER,
+    landingSearch: getFeaturedSectionSearch(news.tab),
+  };
   return (
     <Box
       sx={{
@@ -48,8 +58,9 @@ const NewsCard: FC<NewsCardProps> = ({ news, status }) => {
       }}
     >
       <Box
-        component="a"
-        href={news.link}
+        component={RouterLink}
+        to={news.link}
+        state={linkState}
         aria-label={news.title}
         sx={{ position: "relative", display: "block" }}
       >
@@ -130,8 +141,9 @@ const NewsCard: FC<NewsCardProps> = ({ news, status }) => {
           {news.description}
         </Typography>
         <Button
-          component="a"
-          href={news.link}
+          component={RouterLink}
+          to={news.link}
+          state={linkState}
           endIcon={<EastIcon />}
           sx={{
             alignSelf: "flex-end",

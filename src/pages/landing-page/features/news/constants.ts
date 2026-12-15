@@ -34,6 +34,11 @@ import ga3Card from "@/assets/images/ga3-card-400.webp";
 
 export const FEATURED_CONTRIBUTORS = CONTRIBUTORS;
 
+// URL params of the Featured Datasets section
+export const FEATURED_PARAM = "featured";
+export const SECTION_PARAM = "section";
+export const FEATURED_DATASETS_SECTION = "featured-datasets";
+
 export interface NewsCardData {
   id: number;
   // The Featured Datasets tab this card belongs to
@@ -211,7 +216,7 @@ const FEATURED_DATASETS: Omit<NewsCardData, "link">[] = [
 export const NEWS_CARDS_DATA: NewsCardData[] = FEATURED_DATASETS.map(
   (card) => ({
     ...card,
-    link: `${window.location.origin}${pageDefault.details}/${card.uuid}?tab=summary`,
+    link: `${pageDefault.details}/${card.uuid}?tab=summary`,
   })
 );
 
@@ -231,3 +236,10 @@ export const getFeaturedGroup = (
     (group) => group === requestedGroup && getNewsCards(group, cards).length > 0
   );
 };
+
+// Landing page search that opens a tab and scrolls to this section
+export const getFeaturedSectionSearch = (tab: SearchKeys) =>
+  `?${new URLSearchParams({
+    [FEATURED_PARAM]: tab,
+    [SECTION_PARAM]: FEATURED_DATASETS_SECTION,
+  })}`;

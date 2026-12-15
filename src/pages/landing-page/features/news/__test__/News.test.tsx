@@ -12,7 +12,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { userEvent } from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { ThemeProvider } from "@mui/material/styles";
 import { portalTheme } from "@/styles";
 import store from "@/app/store/store";
@@ -54,11 +54,18 @@ const mockStatuses = (statuses: Record<string, string>) =>
     })
   );
 
+// Shows the current URL, so tests can check what News writes to it
+const LocationProbe = () => {
+  const { pathname, search } = useLocation();
+  return <span data-testid="location">{`${pathname}${search}`}</span>;
+};
+
 const newsTree = (url = "/", cards?: NewsCardData[]) => (
   <Provider store={store}>
     <ThemeProvider theme={portalTheme}>
       <MemoryRouter initialEntries={[url]}>
         <News cards={cards} />
+        <LocationProbe />
       </MemoryRouter>
     </ThemeProvider>
   </Provider>
@@ -122,6 +129,39 @@ describe("News", () => {
   it("does not scroll to the section for a featured tab", () => {
     renderNews("/?featured=AAD", [imosCard, aadCard]);
     expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("puts the clicked tab in the URL", async () => {
+    renderNews("/", [imosCard, aadCard]);
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/);
+
+    await userEvent.setup().click(getPill("AAD"));
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      /^\/\?featured=aad$/
+    );
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("scrolls to the section once for ?section= and keeps the param", async () => {
+    renderNews("/?featured=aad&section=featured-datasets", [imosCard, aadCard]);
+    expect(getPill("AAD")).toHaveAttribute("aria-current", "true");
+
+    await waitFor(() =>
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1)
+    );
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({
+      behavior: "instant",
+    });
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      /^\/\?featured=aad&section=featured-datasets$/
+    );
+
+    // A tab click keeps the param but does not scroll again
+    await userEvent.setup().click(getPill("IMOS"));
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      /^\/\?featured=imos&section=featured-datasets$/
+    );
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
   it("does not show the select organisation prompt", () => {
