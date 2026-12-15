@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useMemo, useState } from "react";
+import { FC, useCallback, useEffect, useState } from "react";
 import { Stack } from "@mui/material";
 import DownloadDialog from "./download-dialog/DownloadDialog";
 import {
@@ -8,17 +8,23 @@ import {
   KeyCondition,
 } from "@/pages/detail-page/context/DownloadDefinitions";
 import { OGCCollection } from "@/app/store/OGCCollectionDefinitions";
-import { SelectItem } from "@/components/common/dropdown/CommonSelect";
+import { processCoEstimateSize } from "@/app/store/downloadApi";
+import useEstimateSize from "@/hooks/useEstimateSize";
+import { getFormatFrom, getKeyFrom } from "@/utils/DownloadConditionUtils";
+import {
+  DOWNLOAD_FORMAT,
+  DownloadFileType,
+} from "@/pages/detail-page/features/download/constants";
+import DownloadSizeWarning, {
+  isDownloadBlocked,
+} from "@/pages/detail-page/features/download/DownloadSizeWarning";
 import DownloadButton from "@/components/common/buttons/DownloadButton";
 import DownloadSubsetting from "./DownloadSubsetting";
 import DownloadSelect from "./DownloadSelect";
 import DownloadSourceChip from "./DownloadSourceChip";
 
-// The user gets an email with a csv list of the netcdf file links
-const formatOptions = [{ label: "CSV", value: "csv" }];
-
-// Shown to the user instead of the raw link title
-const DATA_SELECTION_LABEL = "List of NetCDFs";
+const getEstimatedBytes = (data: { estimated_output_bytes?: number }) =>
+  data.estimated_output_bytes;
 
 interface DownloadOriginalNetcdfsCardProps extends DownloadCondition {
   collection: OGCCollection;
@@ -26,8 +32,6 @@ interface DownloadOriginalNetcdfsCardProps extends DownloadCondition {
   isIntegrated?: boolean;
 }
 
-// Download for a collection with no cloud optimised data. Size estimate is
-// not supported yet, so the button shows no size.
 const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
   collection,
   downloadConditions,
@@ -38,26 +42,68 @@ const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
 }) => {
   const [downloadDialogOpen, setDownloadDialogOpen] = useState<boolean>(false);
 
-  // One option only: the link title is the key sent to the backend
-  const dataSelectOptions = useMemo<SelectItem[]>(() => {
-    const title = collection.getOriginalNetcdfsLink()?.title;
-    return title ? [{ value: title, label: DATA_SELECTION_LABEL }] : [];
-  }, [collection]);
-  const selectedDataItem = dataSelectOptions[0]?.value;
-  const selectedFormat = formatOptions[0].value;
+  // Both outputs use the link title as the API key. Only the format changes.
+  const title = collection.getOriginalNetcdfsLink()?.title;
+  const dataSelectOptions = title
+    ? [
+        { label: "List of NetCDFs", value: DownloadFileType.CSV },
+        { label: title, value: title },
+      ]
+    : [];
+  const key = getKeyFrom(downloadConditions);
+  const format = getFormatFrom(downloadConditions);
+  const originals = key === title && format === DownloadFileType.NETCDF;
+  const selectedFormat = originals
+    ? DownloadFileType.NETCDF
+    : DownloadFileType.CSV;
+  const formatOptions = DOWNLOAD_FORMAT.filter(
+    (item) => item.value === selectedFormat
+  );
+
+  const selectFormat = useCallback(
+    (value: string) => {
+      getAndSetDownloadConditions(DownloadConditionType.FORMAT, [
+        new FormatCondition("format", value),
+      ]);
+    },
+    [getAndSetDownloadConditions]
+  );
 
   useEffect(() => {
-    if (!selectedDataItem) return;
-    getAndSetDownloadConditions(DownloadConditionType.KEY, [
-      new KeyCondition("key", selectedDataItem),
-    ]);
-  }, [selectedDataItem, getAndSetDownloadConditions]);
+    if (!title) return;
+    if (key !== title) {
+      getAndSetDownloadConditions(DownloadConditionType.KEY, [
+        new KeyCondition("key", title),
+      ]);
+    }
+    if (format !== selectedFormat) selectFormat(selectedFormat);
+  }, [
+    title,
+    key,
+    format,
+    selectedFormat,
+    selectFormat,
+    getAndSetDownloadConditions,
+  ]);
 
+  const { estimateSize, cancelEstimate, ...estimate } = useEstimateSize(
+    processCoEstimateSize,
+    getEstimatedBytes
+  );
   useEffect(() => {
-    getAndSetDownloadConditions(DownloadConditionType.FORMAT, [
-      new FormatCondition("format", selectedFormat),
-    ]);
-  }, [selectedFormat, getAndSetDownloadConditions]);
+    if (!originals || !collection.id) return;
+    estimateSize({ uuid: collection.id, downloadConditions });
+    return cancelEstimate;
+  }, [
+    originals,
+    collection.id,
+    downloadConditions,
+    estimateSize,
+    cancelEstimate,
+  ]);
+
+  // A previous file estimate must never block or accompany the CSV list.
+  const estimateState = originals ? estimate : {};
 
   const onDownload = useCallback(() => {
     setDownloadDialogOpen(true);
@@ -75,14 +121,24 @@ const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
             />
           }
           items={dataSelectOptions}
-          value={selectedDataItem}
+          value={originals ? title : DownloadFileType.CSV}
+          onSelectCallback={(value) =>
+            selectFormat(
+              value === title ? DownloadFileType.NETCDF : DownloadFileType.CSV
+            )
+          }
         />
         <DownloadSelect
           label="Format Selection"
           items={formatOptions}
           value={selectedFormat}
         />
-        <DownloadButton onDownload={onDownload} />
+        <DownloadButton
+          onDownload={onDownload}
+          {...estimateState}
+          disabled={isDownloadBlocked(estimateState)}
+        />
+        <DownloadSizeWarning {...estimateState} />
       </Stack>
       <DownloadSubsetting
         downloadConditions={downloadConditions}
@@ -93,6 +149,7 @@ const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
       />
       <DownloadDialog
         isOpen={downloadDialogOpen}
+        estimatedSizeBytes={originals ? estimate.estimatedSizeBytes : undefined}
         setIsOpen={setDownloadDialogOpen}
         downloadConditions={downloadConditions}
         getAndSetDownloadConditions={getAndSetDownloadConditions}
