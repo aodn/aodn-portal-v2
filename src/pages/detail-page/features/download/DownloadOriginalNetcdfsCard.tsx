@@ -24,21 +24,19 @@ import DownloadSelect from "./DownloadSelect";
 import DownloadSourceChip from "./DownloadSourceChip";
 
 // Keep the CSV list available while direct file downloads are disabled.
-const ENABLE_ORIGINAL_NETCDF_FILES = false;
+export const ENABLE_ORIGINAL_NETCDF_FILES = false;
 
 const getEstimatedBytes = (data: { estimated_output_bytes?: number }) =>
   data.estimated_output_bytes;
 
 interface DownloadOriginalNetcdfsCardProps extends DownloadCondition {
   collection: OGCCollection;
-  enableOriginalFiles?: boolean;
   isImosOnly?: boolean;
   isIntegrated?: boolean;
 }
 
 const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
   collection,
-  enableOriginalFiles = ENABLE_ORIGINAL_NETCDF_FILES,
   downloadConditions,
   getAndSetDownloadConditions,
   removeDownloadCondition,
@@ -49,17 +47,19 @@ const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
 
   // Both outputs use the link title as the API key. Only the format changes.
   const title = collection.getOriginalNetcdfsLink()?.title;
-  const fileOption = enableOriginalFiles ? title : undefined;
-  const dataSelectOptions: { label: string; value: string }[] = title
-    ? [{ label: "List of NetCDFs", value: DownloadFileType.CSV }]
-    : [];
-  if (fileOption) {
-    dataSelectOptions.push({ label: fileOption, value: fileOption });
-  }
+  const dataSelectOptions = [
+    { label: "List of NetCDFs", value: DownloadFileType.CSV },
+    ...(ENABLE_ORIGINAL_NETCDF_FILES && title
+      ? [{ label: title, value: DownloadFileType.NETCDF }]
+      : []),
+  ];
   const key = getKeyFrom(downloadConditions);
   const format = getFormatFrom(downloadConditions);
   const originals =
-    !!fileOption && key === fileOption && format === DownloadFileType.NETCDF;
+    ENABLE_ORIGINAL_NETCDF_FILES &&
+    !!title &&
+    key === title &&
+    format === DownloadFileType.NETCDF;
   const selectedFormat = originals
     ? DownloadFileType.NETCDF
     : DownloadFileType.CSV;
@@ -112,10 +112,6 @@ const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
   // A previous file estimate must never block or accompany the CSV list.
   const estimateState = originals ? estimate : {};
 
-  const onDownload = useCallback(() => {
-    setDownloadDialogOpen(true);
-  }, []);
-
   return (
     <Stack>
       <Stack sx={{ p: "16px" }} spacing={2}>
@@ -128,14 +124,8 @@ const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
             />
           }
           items={dataSelectOptions}
-          value={originals ? title : DownloadFileType.CSV}
-          onSelectCallback={(value) =>
-            selectFormat(
-              value === fileOption
-                ? DownloadFileType.NETCDF
-                : DownloadFileType.CSV
-            )
-          }
+          value={selectedFormat}
+          onSelectCallback={selectFormat}
         />
         <DownloadSelect
           label="Format Selection"
@@ -143,7 +133,7 @@ const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
           value={selectedFormat}
         />
         <DownloadButton
-          onDownload={onDownload}
+          onDownload={() => setDownloadDialogOpen(true)}
           {...estimateState}
           disabled={isDownloadBlocked(estimateState)}
         />
