@@ -8,7 +8,7 @@ import { describe, expect, test } from "vitest";
 import fs from "fs";
 import path from "path";
 import vm from "vm";
-import { portalAlias } from "@/components/common/constants";
+import { portalAlias } from "virtual:portal-alias";
 import { CRAWLER_UA, PRERENDER_DETAILS_DIR } from "../constants";
 
 const FUNCTION_FILE = path.resolve(
@@ -32,9 +32,16 @@ type Redirect = {
 
 // CloudFront Functions have no module system: the file declares a global
 // `handler`, so run it in a bare context and pick the function up from there.
-const context = vm.createContext({});
-vm.runInContext(fs.readFileSync(FUNCTION_FILE, "utf8"), context);
-const handler: (event: { request: Request }) => Request = context.handler;
+const context = vm.createContext({}) as vm.Context & {
+  handler: (event: { request: Request }) => Request;
+  PORTAL_ALIAS: Record<string, string>;
+};
+vm.runInContext(
+  fs.readFileSync(FUNCTION_FILE, "utf8") +
+    "\nthis.PORTAL_ALIAS = PORTAL_ALIAS;",
+  context
+);
+const handler = context.handler;
 
 const request = (uri: string, userAgent?: string): Request => ({
   uri,
@@ -161,6 +168,11 @@ describe("route by user agent", () => {
       "https://portal.aodn.org.au/details/abc-123?q=a%26b&tag=one&tag=two"
     );
     expect(beta.uri).toBe("/details/abc-123");
+  });
+
+  test("gives the browser the alias map from the CloudFront function", () => {
+    expect(Object.keys(portalAlias).length).toBeGreaterThan(0);
+    expect(portalAlias).toEqual(context.PORTAL_ALIAS);
   });
 
   test.each(Object.entries(portalAlias))(

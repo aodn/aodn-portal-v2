@@ -21,6 +21,7 @@ const CRAWLER_TOKENS = [
 ];
 const CRAWLER_UA_PATTERN = new RegExp(CRAWLER_TOKENS.join("|"), "i");
 
+// The portal-alias Vite plugin copies this object into the browser bundle.
 const PORTAL_ALIAS = {
   "portal-beta.aodn.org.au": "https://portal.aodn.org.au",
   "portal-production.aodn.org.au": "https://portal.aodn.org.au",

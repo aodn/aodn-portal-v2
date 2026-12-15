@@ -115,6 +115,55 @@ export default ({ mode }: ConfigEnv) => {
     };
   };
 
+  // The CloudFront function cannot export. Read PORTAL_ALIAS out of that one
+  // file so the browser redirect uses the same map.
+  const portalAliasFile = path.resolve(
+    __dirname,
+    "artifacts/functions/cloudfront/aodn_portal_frontend_route_by_user_agent.js"
+  );
+  const readPortalAlias = () => {
+    const source = fs.readFileSync(portalAliasFile, "utf8");
+    const marker = "const PORTAL_ALIAS = ";
+    const start = source.indexOf(marker);
+    const brace = start < 0 ? -1 : source.indexOf("{", start);
+    if (brace < 0) {
+      throw new Error("PORTAL_ALIAS is missing from the CloudFront function");
+    }
+
+    let depth = 0;
+    for (let i = brace; i < source.length; i++) {
+      if (source[i] === "{") {
+        depth += 1;
+      } else if (source[i] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          return source.slice(brace, i + 1);
+        }
+      }
+    }
+
+    throw new Error("PORTAL_ALIAS is missing from the CloudFront function");
+  };
+  const portalAliasPlugin = () => {
+    const id = "virtual:portal-alias";
+    const resolved = `\0${id}`;
+    return {
+      name: "portal-alias",
+      resolveId(source: string) {
+        if (source === id) {
+          return resolved;
+        }
+      },
+      load(this: { addWatchFile: (file: string) => void }, source: string) {
+        if (source !== resolved) {
+          return null;
+        }
+        this.addWatchFile(portalAliasFile);
+        return `export const portalAlias = ${readPortalAlias()};\n`;
+      },
+    };
+  };
+
   return defineConfig({
     server: {
       port: port,
@@ -135,6 +184,7 @@ export default ({ mode }: ConfigEnv) => {
         eslint({ exclude: ["/virtual:/**", "node_modules/**"] }),
       inlineNewRelicPlugin(),
       inlineGoogleAnalyticsPlugin(),
+      portalAliasPlugin(),
       ...seoPlugins({ mode, rootDir: __dirname }),
     ].filter(Boolean),
     build: {
