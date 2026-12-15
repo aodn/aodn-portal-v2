@@ -1,10 +1,12 @@
 // Runs from index.html before the module scripts. An alias host navigates
 // away before the browser requests the app chunks. The hash is only available
 // here; the CloudFront 301 on /details/* covers the path and query.
-export const portalAliasRedirectScript = (aliasObject: string): string => {
+export const portalAliasRedirectScript = (aliasJson: string): string => {
+  const alias = JSON.stringify(JSON.parse(aliasJson));
+
   return `<script>
 (function () {
-  const origin = ${aliasObject}[location.hostname];
+  const origin = ${alias}[location.hostname];
   if (!origin) {
     return;
   }

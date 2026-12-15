@@ -5,31 +5,7 @@ import vm from "vm";
 import { portalAlias } from "virtual:portal-alias";
 import { portalAliasRedirectScript } from "@/portalAliasRedirect";
 
-const functionFile = fs.readFileSync(
-  path.resolve(
-    __dirname,
-    "../../artifacts/functions/cloudfront/aodn_portal_frontend_route_by_user_agent.js"
-  ),
-  "utf8"
-);
-const aliasStart = functionFile.indexOf("const PORTAL_ALIAS = ");
-const aliasBrace = functionFile.indexOf("{", aliasStart);
-let aliasDepth = 0;
-let aliasEnd = aliasBrace;
-for (let i = aliasBrace; i < functionFile.length; i++) {
-  if (functionFile[i] === "{") {
-    aliasDepth += 1;
-  } else if (functionFile[i] === "}") {
-    aliasDepth -= 1;
-    if (aliasDepth === 0) {
-      aliasEnd = i;
-      break;
-    }
-  }
-}
-const script = portalAliasRedirectScript(
-  functionFile.slice(aliasBrace, aliasEnd + 1)
-);
+const script = portalAliasRedirectScript(JSON.stringify(portalAlias));
 const source = script.replace(/^<script>/, "").replace(/<\/script>$/, "");
 
 const run = (

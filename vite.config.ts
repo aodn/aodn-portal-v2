@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react-swc";
 import eslint from "vite-plugin-eslint2";
 import path from "path";
 import fs from "fs";
+import vm from "vm";
 import { portalAliasRedirectScript } from "./src/portalAliasRedirect";
 import { seoPlugins } from "./src/seo/vitePlugins";
 
@@ -122,7 +123,7 @@ export default ({ mode }: ConfigEnv) => {
     __dirname,
     "artifacts/functions/cloudfront/aodn_portal_frontend_route_by_user_agent.js"
   );
-  const readPortalAlias = () => {
+  const readPortalAlias = (): Record<string, string> => {
     const source = fs.readFileSync(portalAliasFile, "utf8");
     const marker = "const PORTAL_ALIAS = ";
     const start = source.indexOf(marker);
@@ -132,18 +133,25 @@ export default ({ mode }: ConfigEnv) => {
     }
 
     let depth = 0;
+    let literal = "";
     for (let i = brace; i < source.length; i++) {
       if (source[i] === "{") {
         depth += 1;
       } else if (source[i] === "}") {
         depth -= 1;
         if (depth === 0) {
-          return source.slice(brace, i + 1);
+          literal = source.slice(brace, i + 1);
+          break;
         }
       }
     }
 
-    throw new Error("PORTAL_ALIAS is missing from the CloudFront function");
+    if (!literal) {
+      throw new Error("PORTAL_ALIAS is missing from the CloudFront function");
+    }
+
+    // The slice is a JS object, so it may contain comments and trailing commas.
+    return vm.runInNewContext(`(${literal})`);
   };
   const portalAliasPlugin = () => {
     const id = "virtual:portal-alias";
@@ -162,7 +170,8 @@ export default ({ mode }: ConfigEnv) => {
         if (source !== resolved) {
           return null;
         }
-        return `export const portalAlias = ${readPortalAlias()};\n`;
+        const alias = JSON.stringify(readPortalAlias());
+        return `export const portalAlias = ${alias};\n`;
       },
       transformIndexHtml: {
         order: "pre" as const,
@@ -175,7 +184,7 @@ export default ({ mode }: ConfigEnv) => {
           }
           return html.replace(
             marker,
-            portalAliasRedirectScript(readPortalAlias())
+            portalAliasRedirectScript(JSON.stringify(readPortalAlias()))
           );
         },
       },
