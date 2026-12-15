@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useCallback, useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import useEstimateSize from "@/hooks/useEstimateSize";
+import { getFormatFrom, getKeyFrom } from "@/utils/DownloadConditionUtils";
 import { render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
@@ -35,12 +36,20 @@ vi.mock(
     default: ({
       isOpen,
       estimatedSizeBytes,
+      downloadConditions,
     }: {
       isOpen: boolean;
       estimatedSizeBytes?: number;
+      downloadConditions: IDownloadCondition[];
     }) =>
       isOpen ? (
-        <div data-testid="download-dialog">{estimatedSizeBytes}</div>
+        <div
+          data-testid="download-dialog"
+          data-format={getFormatFrom(downloadConditions)}
+          data-key={getKeyFrom(downloadConditions)}
+        >
+          {estimatedSizeBytes}
+        </div>
       ) : null,
   })
 );
@@ -72,9 +81,16 @@ describe("DownloadOriginalNetcdfsCard", () => {
   const estimateSize = vi.fn();
   const cancelEstimate = vi.fn();
   const subset = new DateRangeCondition("dates", "2026-09-01", "2026-10-01");
-  const Card = () => {
+  const Card = ({
+    initial = [],
+    enableOriginalFiles,
+  }: {
+    initial?: IDownloadCondition[];
+    enableOriginalFiles?: boolean;
+  }) => {
     const [conditions, setConditions] = useState<IDownloadCondition[]>([
       subset,
+      ...initial,
     ]);
     const update = useCallback(
       (type: DownloadConditionType, items: IDownloadCondition[]) => {
@@ -90,6 +106,7 @@ describe("DownloadOriginalNetcdfsCard", () => {
         <ThemeProvider theme={createTheme()}>
           <DownloadOriginalNetcdfsCard
             collection={createCollection()}
+            enableOriginalFiles={enableOriginalFiles}
             downloadConditions={conditions}
             getAndSetDownloadConditions={update}
             removeDownloadCondition={vi.fn()}
@@ -111,7 +128,7 @@ describe("DownloadOriginalNetcdfsCard", () => {
 
   it("defaults to CSV and estimates the current subset for original files", async () => {
     const user = userEvent.setup();
-    render(<Card />);
+    render(<Card enableOriginalFiles />);
     const data = screen.getByTestId("select-data-selection");
     const format = screen.getByTestId("select-format-selection");
     expect(data).toHaveDisplayValue("List of NetCDFs");
@@ -143,7 +160,7 @@ describe("DownloadOriginalNetcdfsCard", () => {
       estimateFailed: false,
     });
     const user = userEvent.setup();
-    render(<Card />);
+    render(<Card enableOriginalFiles />);
     const data = screen.getByTestId("select-data-selection");
     await user.selectOptions(data, "original_netcdfs");
     expect(screen.getByTestId("download-button")).toBeDisabled();

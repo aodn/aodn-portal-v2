@@ -23,17 +23,22 @@ import DownloadSubsetting from "./DownloadSubsetting";
 import DownloadSelect from "./DownloadSelect";
 import DownloadSourceChip from "./DownloadSourceChip";
 
+// Keep the CSV list available while direct file downloads are disabled.
+const ENABLE_ORIGINAL_NETCDF_FILES = false;
+
 const getEstimatedBytes = (data: { estimated_output_bytes?: number }) =>
   data.estimated_output_bytes;
 
 interface DownloadOriginalNetcdfsCardProps extends DownloadCondition {
   collection: OGCCollection;
+  enableOriginalFiles?: boolean;
   isImosOnly?: boolean;
   isIntegrated?: boolean;
 }
 
 const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
   collection,
+  enableOriginalFiles = ENABLE_ORIGINAL_NETCDF_FILES,
   downloadConditions,
   getAndSetDownloadConditions,
   removeDownloadCondition,
@@ -44,15 +49,17 @@ const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
 
   // Both outputs use the link title as the API key. Only the format changes.
   const title = collection.getOriginalNetcdfsLink()?.title;
-  const dataSelectOptions = title
-    ? [
-        { label: "List of NetCDFs", value: DownloadFileType.CSV },
-        { label: title, value: title },
-      ]
+  const fileOption = enableOriginalFiles ? title : undefined;
+  const dataSelectOptions: { label: string; value: string }[] = title
+    ? [{ label: "List of NetCDFs", value: DownloadFileType.CSV }]
     : [];
+  if (fileOption) {
+    dataSelectOptions.push({ label: fileOption, value: fileOption });
+  }
   const key = getKeyFrom(downloadConditions);
   const format = getFormatFrom(downloadConditions);
-  const originals = key === title && format === DownloadFileType.NETCDF;
+  const originals =
+    !!fileOption && key === fileOption && format === DownloadFileType.NETCDF;
   const selectedFormat = originals
     ? DownloadFileType.NETCDF
     : DownloadFileType.CSV;
@@ -124,7 +131,9 @@ const DownloadOriginalNetcdfsCard: FC<DownloadOriginalNetcdfsCardProps> = ({
           value={originals ? title : DownloadFileType.CSV}
           onSelectCallback={(value) =>
             selectFormat(
-              value === title ? DownloadFileType.NETCDF : DownloadFileType.CSV
+              value === fileOption
+                ? DownloadFileType.NETCDF
+                : DownloadFileType.CSV
             )
           }
         />
