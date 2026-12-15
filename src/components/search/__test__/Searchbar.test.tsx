@@ -17,11 +17,12 @@ import {
   updatePlatform,
   updateUpdateFreq,
   updateFilterStaticAreas,
+  updateSearchText,
 } from "@/app/store/componentParamReducer";
 import {
   fetchMarineParkOptions,
   BoundaryName,
-} from "../../map/mapbox/layers/staticLayerOptions";
+} from "@/components/map/mapbox/layers/staticLayerOptions";
 import { server } from "@/__mocks__/server";
 import { ThemeProvider } from "@mui/material/styles";
 import AppTheme from "@/styles/theme";
@@ -35,7 +36,7 @@ const clearAllMock = () => {
   store.dispatch(updateUpdateFreq(undefined));
 };
 
-vi.mock("../../../hooks/useBreakpoint", () => ({
+vi.mock("@/hooks/useBreakpoint", () => ({
   default: () => ({ isMobile: false }),
 }));
 
@@ -57,11 +58,11 @@ vi.mock(import("react-router-dom"), async (importOriginal) => {
 });
 
 import { BrowserRouter as Router } from "react-router-dom";
-import * as useRedirectSearchModule from "../../../hooks/useRedirectSearch";
-import Searchbar from "../Searchbar";
+import * as useRedirectSearchModule from "@/hooks/useRedirectSearch";
+import Searchbar from "@/components/search/Searchbar";
 import { PARAMETER_VOCABS } from "@/__mocks__/data/PARAMETER_VOCABS";
 import { encodeParam } from "@/utils/UrlUtils";
-import { SearchKeys } from "../constants";
+import { SearchKeys } from "@/components/search/constants";
 
 const FILTER_CHUNK_TIMEOUT_MS = 5000;
 
@@ -100,7 +101,7 @@ describe("Searchbar", () => {
     window.scrollTo = vi.fn();
     server.listen();
     // Warm the lazy Filters chunk so Suspense does not race findBy timeouts.
-    await import("../../filter/Filters");
+    await import("@/components/filter/Filters");
   });
 
   beforeEach(() => {
@@ -293,6 +294,31 @@ describe("Searchbar", () => {
       expect(paramReducer.zoom).toBe(3.5);
       expect(typeof paramReducer.zoom).toBe("number");
     });
+  });
+
+  it("ignores the landing page's own URL params, like ?featured=", () => {
+    mockLocation.pathname = "/";
+    mockLocation.search = "?featured=aims";
+    const tree = () => (
+      <Provider store={store}>
+        <ThemeProvider theme={theme}>
+          <Router>
+            <Searchbar />
+          </Router>
+        </ThemeProvider>
+      </Provider>
+    );
+    const { rerender } = render(tree());
+    store.dispatch(updateSearchText("temperature"));
+
+    // A Featured Datasets tab click changes only the landing page URL
+    mockLocation.search = "?featured=ga&section=featured-datasets";
+    rerender(tree());
+
+    const state = store.getState().paramReducer;
+    expect(state.searchText).toBe("temperature");
+    expect(state).not.toHaveProperty("featured");
+    expect(state).not.toHaveProperty("section");
   });
 
   it("should render active filter chips with correct labels even when loaded from URL parameters (which parses ID to number)", async () => {

@@ -47,20 +47,17 @@ const News: FC<NewsProps> = ({ cards = NEWS_CARDS_DATA }) => {
   });
   const white = portalTheme.palette.common.white;
 
-  // Replace, not push, so tab clicks add no Back steps
+  // The URL keeps only the selected tab; other params, like ?section=, are
+  // dropped. Replace, not push, so tab clicks add no Back steps.
   const selectTab = (group: SearchKeys) =>
     setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.set(FEATURED_PARAM, group);
-        return next;
-      },
+      { [FEATURED_PARAM]: group },
       { replace: true, preventScrollReset: true }
     );
 
   // ?section= (added by "Back to Home" from a featured dataset) scrolls here
-  // when the page opens. Tab clicks keep it but do not scroll again. The frame
-  // wait lets the route's scroll to top run first.
+  // when the page opens. The frame wait lets the route's scroll to top run
+  // first.
   useEffect(() => {
     if (!scrollToSection) return;
     const frame = requestAnimationFrame(() => scrollToElement());

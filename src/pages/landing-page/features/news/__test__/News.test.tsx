@@ -142,7 +142,7 @@ describe("News", () => {
     expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
   });
 
-  it("scrolls to the section once for ?section= and keeps the param", async () => {
+  it("scrolls to the section for ?section=, and a tab click drops it", async () => {
     renderNews("/?featured=aad&section=featured-datasets", [imosCard, aadCard]);
     expect(getPill("AAD")).toHaveAttribute("aria-current", "true");
 
@@ -156,10 +156,10 @@ describe("News", () => {
       /^\/\?featured=aad&section=featured-datasets$/
     );
 
-    // A tab click keeps the param but does not scroll again
+    // A tab click leaves only ?featured= and does not scroll again
     await userEvent.setup().click(getPill("IMOS"));
     expect(screen.getByTestId("location")).toHaveTextContent(
-      /^\/\?featured=imos&section=featured-datasets$/
+      /^\/\?featured=imos$/
     );
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
   });
