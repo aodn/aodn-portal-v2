@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react-swc";
 import eslint from "vite-plugin-eslint2";
 import path from "path";
 import fs from "fs";
+import { portalAliasRedirectScript } from "./src/portalAliasRedirect";
 import { seoPlugins } from "./src/seo/vitePlugins";
 
 // https://vitejs.dev/config/
@@ -149,17 +150,34 @@ export default ({ mode }: ConfigEnv) => {
     const resolved = `\0${id}`;
     return {
       name: "portal-alias",
+      buildStart() {
+        this.addWatchFile(portalAliasFile);
+      },
       resolveId(source: string) {
         if (source === id) {
           return resolved;
         }
       },
-      load(this: { addWatchFile: (file: string) => void }, source: string) {
+      load(source: string) {
         if (source !== resolved) {
           return null;
         }
-        this.addWatchFile(portalAliasFile);
         return `export const portalAlias = ${readPortalAlias()};\n`;
+      },
+      transformIndexHtml: {
+        order: "pre" as const,
+        handler(html: string) {
+          const marker = "<!-- portal-alias-redirect -->";
+          if (!html.includes(marker)) {
+            throw new Error(
+              "index.html is missing the portal alias redirect marker"
+            );
+          }
+          return html.replace(
+            marker,
+            portalAliasRedirectScript(readPortalAlias())
+          );
+        },
       },
     };
   };
