@@ -6,7 +6,7 @@ import { portalAlias } from "virtual:portal-alias";
 import { portalAliasRedirectScript } from "@/portalAliasRedirect";
 
 const script = portalAliasRedirectScript(JSON.stringify(portalAlias));
-const source = script.replace(/^<script>/, "").replace(/<\/script>$/, "");
+const source = script.replace(/^<script>/i, "").replace(/<\/script>$/i, "");
 
 const run = (
   hostname: string,
