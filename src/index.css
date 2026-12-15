@@ -34,3 +34,12 @@ body {
 .map-cursor-pointer {
   cursor: pointer !important;
 }
+
+/*
+ * A popup anchored left or right is a flex row. By default the content
+ * cannot shrink below its widest line, so a wide table goes past the
+ * popup max-width and off the map. Let it shrink so the table scrolls.
+ */
+.mapboxgl-popup-content {
+  min-width: 0;
+}
