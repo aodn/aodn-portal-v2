@@ -25,8 +25,8 @@ const CRAWLER_UA_PATTERN = new RegExp(CRAWLER_TOKENS.join("|"), "i");
 const PORTAL_ALIAS = {
   "portal-beta.aodn.org.au": "https://portal.aodn.org.au",
   "portal-production.aodn.org.au": "https://portal.aodn.org.au",
-  "portal-edge.edge.aodn.org.au": "https://portal.edge.aodn.org.au",
-  "portal-staging.staging.aodn.org.au": "https://portal.staging.aodn.org.au",
+  "portal-edge.aodn.org.au": "https://portal.edge.aodn.org.au",
+  "portal-staging.aodn.org.au": "https://portal.staging.aodn.org.au",
 };
 
 // CloudFront supplies decoded query values. Encode them so Location keeps
