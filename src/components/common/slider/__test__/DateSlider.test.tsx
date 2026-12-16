@@ -155,6 +155,47 @@ describe("DateSliderRange min floor", () => {
   });
 });
 
+describe("DateSliderPoint rail ends", () => {
+  const points = [
+    dayjs.tz("2020-01-10").valueOf(),
+    dayjs.tz("2020-01-20").valueOf(),
+  ];
+  const railOf = () => {
+    const thumb = screen.getByRole("slider");
+    return [
+      Number(thumb.getAttribute("aria-valuemin")),
+      Number(thumb.getAttribute("aria-valuemax")),
+    ];
+  };
+
+  it("uses min/max as the rail ends when they are wider than the points", () => {
+    const min = dayjs.tz("2020-01-01").valueOf();
+    const max = dayjs.tz("2020-01-31").valueOf();
+    render(<DateSliderPoint valid_points={points} min={min} max={max} />);
+    expect(railOf()).toEqual([min, max]);
+    // Selection still defaults to the last real point.
+    expect(
+      Number(screen.getByRole("slider").getAttribute("aria-valuenow"))
+    ).toBe(points[1]);
+  });
+
+  it("never narrows the rail below the first and last point", () => {
+    render(
+      <DateSliderPoint
+        valid_points={points}
+        min={dayjs.tz("2020-01-15").valueOf()}
+        max={dayjs.tz("2020-01-16").valueOf()}
+      />
+    );
+    expect(railOf()).toEqual(points);
+  });
+
+  it("falls back to the points without min/max", () => {
+    render(<DateSliderPoint valid_points={points} />);
+    expect(railOf()).toEqual(points);
+  });
+});
+
 describe("DateSliderPoint keyboard", () => {
   it("steps between discrete marks with ArrowLeft/ArrowRight", async () => {
     const user = userEvent.setup();

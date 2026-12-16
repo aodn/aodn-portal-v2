@@ -13,6 +13,7 @@ import {
   toLegendUnit,
   buildTileDateMarks,
   productDatesToDayjs,
+  toDateRangeMs,
   formatPointValue,
   wrapLongitude,
   formatProductLabel,
@@ -168,6 +169,30 @@ describe("buildTileDateMarks", () => {
   );
 });
 
+describe("toDateRangeMs", () => {
+  it("converts both ends to UTC-day epoch ms", () => {
+    expect(
+      toDateRangeMs({
+        start: "2012-01-01T00:00:00Z",
+        end: "2026-11-10T00:00:00Z",
+      })
+    ).toEqual({
+      start: Date.UTC(2012, 0, 1),
+      end: Date.UTC(2026, 10, 10),
+    });
+  });
+
+  it.each([
+    undefined,
+    {},
+    { start: "2012-01-01T00:00:00Z" },
+    { start: "garbage", end: "2026-11-10T00:00:00Z" },
+    { start: "2026-11-10T00:00:00Z", end: "2012-01-01T00:00:00Z" },
+  ])("returns undefined for %j", (range) => {
+    expect(toDateRangeMs(range)).toBeUndefined();
+  });
+});
+
 describe("productDatesToDayjs", () => {
   it("returns the first and last day at UTC midnight", () => {
     const range = productDatesToDayjs([
@@ -267,6 +292,25 @@ describe("formatProductLabel", () => {
 });
 
 describe("toGriddedRasterProducts", () => {
+  it("carries original_date_range as dateRange", () => {
+    const [withRange, withoutRange] = toGriddedRasterProducts({
+      products: [
+        visualProduct({
+          original_date_range: {
+            start: "2012-01-01T00:00:00Z",
+            end: "2026-11-10T00:00:00Z",
+          },
+        }),
+        visualProduct({ id: "other:sst" }),
+      ],
+    });
+    expect(withRange.dateRange).toEqual({
+      start: Date.UTC(2012, 0, 1),
+      end: Date.UTC(2026, 10, 10),
+    });
+    expect(withoutRange.dateRange).toBeUndefined();
+  });
+
   it("labels every product with the resolver's dataset name", () => {
     const names: Record<string, string> = {
       model_sea_level_anomaly_gridded_realtime: "OceanCurrent - Gridded SLA",

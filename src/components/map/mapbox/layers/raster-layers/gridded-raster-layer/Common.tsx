@@ -240,6 +240,28 @@ export const buildTileDateMarks = (dates?: string[]): TileDateMarks => {
 };
 
 /**
+ * A `{ start, end }` pair of full UTC datetimes -> UTC-day epoch ms.
+ * Undefined when either end is missing or invalid, or end is before start.
+ */
+export const toDateRangeMs = (range?: {
+  start?: string;
+  end?: string;
+}): { start: number; end: number } | undefined => {
+  if (typeof range?.start !== "string" || typeof range.end !== "string") {
+    return undefined;
+  }
+  const startKey = utcIsoToDayKey(range.start);
+  const endKey = utcIsoToDayKey(range.end);
+  if (startKey === undefined || endKey === undefined) return undefined;
+  const start = utcDayKeyToUnixMs(startKey);
+  const end = utcDayKeyToUnixMs(endKey);
+  if (start === undefined || end === undefined || end < start) {
+    return undefined;
+  }
+  return { start, end };
+};
+
+/**
  * First and last day of a product's dates, at UTC midnight.
  * Null when the product has no valid date.
  */
@@ -328,6 +350,7 @@ export const toGriddedRasterProducts = (
         : nonEmptyString(product.variable),
       tileTemplate: applyRenderStyleToTemplate(template, colormap, rescale),
       dates: marks.dates,
+      dateRange: toDateRangeMs(product.original_date_range),
       colormap,
       categorical,
       rescale,
