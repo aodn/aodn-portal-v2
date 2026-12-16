@@ -21,11 +21,11 @@ import { Provider } from "react-redux";
 import store from "@/app/store/store";
 import { ThemeProvider } from "@mui/material/styles";
 import { http, HttpResponse } from "msw";
-import { DetailPageProvider } from "../context/detail-page-provider";
+import { DetailPageProvider } from "@/pages/detail-page/context/detail-page-provider";
 import { server } from "@/__mocks__/server";
 import { NORMAL_COLLECTION } from "@/__mocks__/data/COLLECTIONS";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import HeaderSection from "../layout/HeaderSection";
+import HeaderSection from "@/pages/detail-page/layout/HeaderSection";
 import { pageReferer } from "@/components/common/constants";
 import { DataTestId } from "@/components/map/mapbox/constants";
 import useRedirectSearch from "@/hooks/useRedirectSearch";
@@ -51,7 +51,9 @@ describe("HeaderSection", async () => {
   const redirectSearch = vi.fn();
   const redirectHome = vi.fn();
 
-  const renderHeader = (locationState: { referer?: string } | null) => {
+  const renderHeader = (
+    locationState: { referer?: string; landingSearch?: string } | null
+  ) => {
     vi.mocked(useLocation).mockReturnValue({
       state: locationState,
       hash: "",
@@ -231,6 +233,46 @@ describe("HeaderSection", async () => {
     expect(redirectHome).toHaveBeenCalledWith(
       pageReferer.DETAIL_PAGE_REFERER,
       true
+    );
+    expect(redirectSearch).not.toHaveBeenCalled();
+  });
+
+  test("return button goes back to the featured datasets tab that opened it", async () => {
+    const landingSearch = "?featured=aims&section=featured-datasets";
+    const { rerender } = renderHeader({
+      referer: pageReferer.LANDING_PAGE_REFERER,
+      landingSearch,
+    });
+
+    // Tab navigation inside the detail page replaces location.state
+    vi.mocked(useLocation).mockReturnValue({
+      state: { referer: pageReferer.DETAIL_PAGE_REFERER },
+      hash: "",
+      key: "tab",
+      pathname: "/details/5fc91100-4ade-11dc-8f56-00008a07204e",
+      search: "?tab=citation",
+    });
+    rerender(
+      <Provider store={store}>
+        <ThemeProvider theme={theme}>
+          <DetailPageProvider>
+            <HeaderSection />
+          </DetailPageProvider>
+        </ThemeProvider>
+      </Provider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId(DataTestId.HeaderSection.ReturnButton)).to
+        .exist;
+    });
+
+    fireEvent.click(screen.getByTestId(DataTestId.HeaderSection.ReturnButton));
+
+    expect(redirectHome).toHaveBeenCalledWith(
+      pageReferer.DETAIL_PAGE_REFERER,
+      true,
+      landingSearch
     );
     expect(redirectSearch).not.toHaveBeenCalled();
   });

@@ -19,22 +19,26 @@ import {
   ClickAwayListener,
 } from "@mui/material";
 import InputWithSuggester from "./InputWithSuggester";
-import { border, borderRadius, color, gap } from "../../styles/constants";
+import { border, borderRadius, color, gap } from "@/styles/constants";
 import SearchbarButtonGroup, {
   SearchbarButtonNames,
 } from "./SearchbarButtonGroup";
-import useRedirectSearch from "../../hooks/useRedirectSearch";
-import useElementSize from "../../hooks/useElementSize";
+import useRedirectSearch from "@/hooks/useRedirectSearch";
+import useElementSize from "@/hooks/useElementSize";
 import {
   POPUP_MIN_WIDTH_DESKTOP,
   POPUP_MIN_WIDTH_LAPTOP,
   POPUP_MIN_WIDTH_TABLET,
   POPUP_MIN_WIDTH_XL,
 } from "./constants";
-import { useLocation } from "react-router-dom";
-import { pageDefault, pageReferer } from "../common/constants";
-import useBreakpoint from "../../hooks/useBreakpoint";
-import useScrollToElement from "../../hooks/useScrollToElement";
+import {
+  NavigationType,
+  useLocation,
+  useNavigationType,
+} from "react-router-dom";
+import { pageDefault, pageReferer } from "@/components/common/constants";
+import useBreakpoint from "@/hooks/useBreakpoint";
+import useScrollToElement from "@/hooks/useScrollToElement";
 import { HEADER_HEIGHT, HEADER_HEIGHT_MOBILE } from "@/app/layout/constant";
 import { portalTheme } from "@/styles";
 import {
@@ -54,9 +58,11 @@ import { createPortal } from "react-dom";
 // (LocationFilter), @mui/x-charts (DateRangeFilter) and ~1 MB of organisation
 // logos (Filters) into the landing page's critical path for a popover that is
 // closed on first paint.
-const DateRangeFilter = lazy(() => import("../filter/DateRangeFilter"));
-const LocationFilter = lazy(() => import("../filter/LocationFilter"));
-const Filters = lazy(() => import("../filter/Filters"));
+const DateRangeFilter = lazy(
+  () => import("@/components/filter/DateRangeFilter")
+);
+const LocationFilter = lazy(() => import("@/components/filter/LocationFilter"));
+const Filters = lazy(() => import("@/components/filter/Filters"));
 
 interface SearchbarProps {
   chipsContainer?: HTMLElement | null;
@@ -68,6 +74,7 @@ const Searchbar: FC<SearchbarProps> = ({
   setShouldExpandSearchbar,
 }) => {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const isLandingPage = location.pathname === pageDefault.landing;
   const dispatch = useAppDispatch();
   const { isMobile, isTablet } = useBreakpoint();
@@ -89,10 +96,23 @@ const Searchbar: FC<SearchbarProps> = ({
     offset: (isMobile ? HEADER_HEIGHT_MOBILE : HEADER_HEIGHT) + 5,
   });
 
+  // The landing page URL holds only its own params (e.g. ?featured=), never a
+  // search, so it is not read. Otherwise a tab click there would reset the
+  // search and put ?featured= into it.
   const urlParamState: ParameterState | undefined = useMemo(() => {
     const param = location?.search?.substring(1);
-    return param ? unFlattenToParameterState(param) : undefined;
-  }, [location.search]);
+    return param && !isLandingPage
+      ? unFlattenToParameterState(param)
+      : undefined;
+  }, [location.search, isLandingPage]);
+
+  // The search page copies Redux into the URL, e.g. after a map search.
+  // React can apply that URL seconds later. Reading it back then would undo
+  // the filters picked since. Back/forward and refresh (POP) still read it.
+  const isSearchPageUrlCopy =
+    navigationType !== NavigationType.Pop &&
+    location.state?.referer === pageReferer.SEARCH_PAGE_REFERER &&
+    location.state?.requireSearch === false;
 
   const boxRefCallback = useCallback((node: HTMLDivElement | null) => {
     if (node !== null) setBoxRef(node);
@@ -138,13 +158,14 @@ const Searchbar: FC<SearchbarProps> = ({
 
   // Sync URL to Redux on initial load/navigation
   useEffect(() => {
+    if (isSearchPageUrlCopy) return;
     if (urlParamState) {
       dispatch(updateParameterStates(urlParamState));
     } else if (location.pathname === pageDefault.landing) {
       // Only clear if we are explicitly on the landing page
       dispatch(clearComponentParam());
     }
-  }, [dispatch, urlParamState, location.pathname]);
+  }, [dispatch, urlParamState, location.pathname, isSearchPageUrlCopy]);
 
   useEffect(() => {
     if (open && popperRef.current) {

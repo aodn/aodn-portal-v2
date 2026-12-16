@@ -10,12 +10,12 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useDetailPageContext } from "../context/detail-page-context";
+import { useDetailPageContext } from "@/pages/detail-page/context/detail-page-context";
 import imosLogoWithTitle from "@/assets/logos/imos_logo_with_title.png";
-import OrganizationLogo from "../../../components/icon/OrganizationLogo";
-import useRedirectSearch from "../../../hooks/useRedirectSearch";
-import useBreakpoint from "../../../hooks/useBreakpoint";
-import useRedirectHome from "../../../hooks/useRedirectHome";
+import OrganizationLogo from "@/components/icon/OrganizationLogo";
+import useRedirectSearch from "@/hooks/useRedirectSearch";
+import useBreakpoint from "@/hooks/useBreakpoint";
+import useRedirectHome from "@/hooks/useRedirectHome";
 import {
   border,
   borderRadius,
@@ -25,17 +25,17 @@ import {
   fontWeight,
   padding,
 } from "@/styles/constants";
-import ShareButtonMenu from "../../../components/menu/ShareButtonMenu";
+import ShareButtonMenu from "@/components/menu/ShareButtonMenu";
 import DataUsageIcon from "@mui/icons-material/DataUsage";
 import { TemporalIcon } from "@/assets/icons/details/temporal";
 import { pageReferer } from "@/components/common/constants";
-import { portalTheme } from "../../../styles";
-import InfoCard from "../../../components/info/InfoCard";
+import { portalTheme } from "@/styles";
+import InfoCard from "@/components/info/InfoCard";
 import { InfoStatusType } from "@/components/info/InfoDefinition";
 import { DataTestId } from "@/components/map/mapbox/constants";
 import { ReplyIcon } from "@/assets/icons/details/back";
-import LabelChip from "../../../components/common/label/LabelChip";
-import AIGenStarIcon from "../../../components/icon/AIGenStarIcon";
+import LabelChip from "@/components/common/label/LabelChip";
+import AIGenStarIcon from "@/components/icon/AIGenStarIcon";
 
 interface HeaderButtonProps {
   children: ReactNode;
@@ -306,14 +306,20 @@ const HeaderSection = () => {
   const [initialReferer] = useState<string | undefined>(
     () => location.state?.referer
   );
+  // Set when a landing page Featured Datasets card opened this page
+  const [initialLandingSearch] = useState<string | undefined>(
+    () => location.state?.landingSearch
+  );
 
   const onGoBack = useCallback(() => {
     if (initialReferer === pageReferer.SEARCH_PAGE_REFERER) {
       redirectSearch(pageReferer.DETAIL_PAGE_REFERER, true, false);
+    } else if (initialLandingSearch) {
+      redirectHome(pageReferer.DETAIL_PAGE_REFERER, true, initialLandingSearch);
     } else {
       redirectHome(pageReferer.DETAIL_PAGE_REFERER, true);
     }
-  }, [initialReferer, redirectHome, redirectSearch]);
+  }, [initialReferer, initialLandingSearch, redirectHome, redirectSearch]);
   return (
     <Box
       display="flex"
