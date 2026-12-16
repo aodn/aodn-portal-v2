@@ -31,7 +31,11 @@ import {
   POPUP_MIN_WIDTH_TABLET,
   POPUP_MIN_WIDTH_XL,
 } from "./constants";
-import { useLocation } from "react-router-dom";
+import {
+  NavigationType,
+  useLocation,
+  useNavigationType,
+} from "react-router-dom";
 import { pageDefault, pageReferer } from "@/components/common/constants";
 import useBreakpoint from "@/hooks/useBreakpoint";
 import useScrollToElement from "@/hooks/useScrollToElement";
@@ -70,6 +74,7 @@ const Searchbar: FC<SearchbarProps> = ({
   setShouldExpandSearchbar,
 }) => {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const isLandingPage = location.pathname === pageDefault.landing;
   const dispatch = useAppDispatch();
   const { isMobile, isTablet } = useBreakpoint();
@@ -100,6 +105,14 @@ const Searchbar: FC<SearchbarProps> = ({
       ? unFlattenToParameterState(param)
       : undefined;
   }, [location.search, isLandingPage]);
+
+  // The search page copies Redux into the URL, e.g. after a map search.
+  // React can apply that URL seconds later. Reading it back then would undo
+  // the filters picked since. Back/forward and refresh (POP) still read it.
+  const isSearchPageUrlCopy =
+    navigationType !== NavigationType.Pop &&
+    location.state?.referer === pageReferer.SEARCH_PAGE_REFERER &&
+    location.state?.requireSearch === false;
 
   const boxRefCallback = useCallback((node: HTMLDivElement | null) => {
     if (node !== null) setBoxRef(node);
@@ -145,13 +158,14 @@ const Searchbar: FC<SearchbarProps> = ({
 
   // Sync URL to Redux on initial load/navigation
   useEffect(() => {
+    if (isSearchPageUrlCopy) return;
     if (urlParamState) {
       dispatch(updateParameterStates(urlParamState));
     } else if (location.pathname === pageDefault.landing) {
       // Only clear if we are explicitly on the landing page
       dispatch(clearComponentParam());
     }
-  }, [dispatch, urlParamState, location.pathname]);
+  }, [dispatch, urlParamState, location.pathname, isSearchPageUrlCopy]);
 
   useEffect(() => {
     if (open && popperRef.current) {

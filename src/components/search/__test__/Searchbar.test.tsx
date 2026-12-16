@@ -18,6 +18,7 @@ import {
   updateUpdateFreq,
   updateFilterStaticAreas,
   updateSearchText,
+  updateDateTimeFilterRange,
 } from "@/app/store/componentParamReducer";
 import {
   fetchMarineParkOptions,
@@ -44,9 +45,12 @@ const mockLocation = {
   pathname: "/",
   search: "",
   hash: "",
-  state: null,
+  state: null as unknown,
   key: "default",
 };
+
+// Set in beforeEach. Back/forward and refresh give POP.
+const mockNavigation = {} as { type: NavigationType };
 
 // Mock react-router-dom with the mutable location
 vi.mock(import("react-router-dom"), async (importOriginal) => {
@@ -54,10 +58,12 @@ vi.mock(import("react-router-dom"), async (importOriginal) => {
   return {
     ...actual,
     useLocation: () => mockLocation,
+    useNavigationType: () => mockNavigation.type,
   };
 });
 
-import { BrowserRouter as Router } from "react-router-dom";
+import { BrowserRouter as Router, NavigationType } from "react-router-dom";
+import { pageReferer } from "@/components/common/constants";
 import * as useRedirectSearchModule from "@/hooks/useRedirectSearch";
 import Searchbar from "@/components/search/Searchbar";
 import { PARAMETER_VOCABS } from "@/__mocks__/data/PARAMETER_VOCABS";
@@ -108,6 +114,8 @@ describe("Searchbar", () => {
     // Reset mock location to default before each test
     mockLocation.pathname = "/";
     mockLocation.search = "";
+    mockLocation.state = null;
+    mockNavigation.type = NavigationType.Pop;
 
     // Cleanup redux before each test
     store.dispatch(clearComponentParam());
@@ -319,6 +327,52 @@ describe("Searchbar", () => {
     expect(state.searchText).toBe("temperature");
     expect(state).not.toHaveProperty("featured");
     expect(state).not.toHaveProperty("section");
+  });
+
+  // The search page copies Redux into the URL after a map search. React can
+  // apply it late, after the user picked more filters.
+  const NEW_RANGE = { start: 1765756800000, end: 1797379199999 };
+  it.each([
+    {
+      name: "ignores a late URL copy from the search page",
+      navigationType: NavigationType.Replace,
+      expected: { datasetGroup: SearchKeys.CSIRO, range: NEW_RANGE },
+    },
+    {
+      name: "still reads that URL on back/forward or refresh (POP)",
+      navigationType: NavigationType.Pop,
+      expected: { datasetGroup: SearchKeys.IMOS, range: {} },
+    },
+  ])("$name", ({ navigationType, expected }) => {
+    mockLocation.pathname = "/search";
+    const tree = () => (
+      <Provider store={store}>
+        <ThemeProvider theme={theme}>
+          <Router>
+            <Searchbar />
+          </Router>
+        </ThemeProvider>
+      </Provider>
+    );
+    const { rerender } = render(tree());
+
+    // Filters picked after the URL copy was made
+    store.dispatch(updateDatasetGroup(SearchKeys.CSIRO));
+    store.dispatch(updateDateTimeFilterRange(NEW_RANGE));
+
+    // The older URL copy, with another organisation and no date
+    mockNavigation.type = navigationType;
+    mockLocation.state = {
+      fromNavigate: true,
+      requireSearch: false,
+      referer: pageReferer.SEARCH_PAGE_REFERER,
+    };
+    mockLocation.search = "?" + encodeParam("datasetGroup=imos&zoom=3.5");
+    rerender(tree());
+
+    const state = store.getState().paramReducer;
+    expect(state.datasetGroup).toBe(expected.datasetGroup);
+    expect(state.dateTimeFilterRange).toEqual(expected.range);
   });
 
   it("should render active filter chips with correct labels even when loaded from URL parameters (which parses ID to number)", async () => {
