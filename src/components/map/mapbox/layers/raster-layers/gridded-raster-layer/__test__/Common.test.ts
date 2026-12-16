@@ -205,6 +205,15 @@ describe("productDatesToDayjs", () => {
     expect(range?.maxDate.toISOString()).toBe("2024-12-06T00:00:00.000Z");
   });
 
+  it("prefers the dateRange over the dates", () => {
+    const range = productDatesToDayjs(["2024-03-01T00:00:00Z"], {
+      start: Date.UTC(2012, 0, 1),
+      end: Date.UTC(2026, 10, 10),
+    });
+    expect(range?.minDate.toISOString()).toBe("2012-01-01T00:00:00.000Z");
+    expect(range?.maxDate.toISOString()).toBe("2026-11-10T00:00:00.000Z");
+  });
+
   it("returns the same day for a single date", () => {
     const range = productDatesToDayjs(["2024-03-01T00:00:00Z"]);
     expect(range?.minDate.format("YYYY-MM-DD")).toBe("2024-03-01");

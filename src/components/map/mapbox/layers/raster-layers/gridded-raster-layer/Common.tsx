@@ -262,12 +262,20 @@ export const toDateRangeMs = (range?: {
 };
 
 /**
- * First and last day of a product's dates, at UTC midnight.
- * Null when the product has no valid date.
+ * The product's `dateRange` (from original_date_range) when it has one,
+ * otherwise the first and last day of its dates, at UTC midnight.
+ * Null when it has neither.
  */
 export const productDatesToDayjs = (
-  dates?: string[]
+  dates?: string[],
+  dateRange?: { start: number; end: number }
 ): { minDate: Dayjs; maxDate: Dayjs } | null => {
+  if (dateRange) {
+    return {
+      minDate: toUtcDayjs(dateRange.start),
+      maxDate: toUtcDayjs(dateRange.end),
+    };
+  }
   const { values } = buildTileDateMarks(dates);
   if (values.length === 0) return null;
   return {
