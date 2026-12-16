@@ -8,6 +8,7 @@ import { describe, expect, test } from "vitest";
 import fs from "fs";
 import path from "path";
 import vm from "vm";
+import { portalAlias } from "virtual:portal-alias";
 import { CRAWLER_UA, PRERENDER_DETAILS_DIR } from "../constants";
 
 const FUNCTION_FILE = path.resolve(
@@ -15,13 +16,32 @@ const FUNCTION_FILE = path.resolve(
   "../../../artifacts/functions/cloudfront/aodn_portal_frontend_route_by_user_agent.js"
 );
 
-type Request = { uri: string; headers: Record<string, { value: string }> };
+type QueryItem = { value: string; multiValue?: { value: string }[] };
+
+type Request = {
+  uri: string;
+  headers: Record<string, { value: string }>;
+  querystring?: Record<string, QueryItem>;
+};
+
+type Redirect = {
+  statusCode: number;
+  statusDescription: string;
+  headers: { location: { value: string } };
+};
 
 // CloudFront Functions have no module system: the file declares a global
 // `handler`, so run it in a bare context and pick the function up from there.
-const context = vm.createContext({});
-vm.runInContext(fs.readFileSync(FUNCTION_FILE, "utf8"), context);
-const handler: (event: { request: Request }) => Request = context.handler;
+const context = vm.createContext({}) as vm.Context & {
+  handler: (event: { request: Request }) => Request;
+  PORTAL_ALIAS: Record<string, string>;
+};
+vm.runInContext(
+  fs.readFileSync(FUNCTION_FILE, "utf8") +
+    "\nthis.PORTAL_ALIAS = PORTAL_ALIAS;",
+  context
+);
+const handler = context.handler;
 
 const request = (uri: string, userAgent?: string): Request => ({
   uri,
@@ -129,5 +149,55 @@ describe("route by user agent", () => {
   test("returns the request object CloudFront expects", () => {
     const event = { request: request("/details/abc-123", GOOGLEBOT) };
     expect(handler(event)).toBe(event.request);
+  });
+
+  test("keeps the alias query string on the redirect", () => {
+    const beta = request("/details/abc-123", GOOGLEBOT);
+    beta.headers.host = { value: "portal-beta.aodn.org.au" };
+    beta.querystring = {
+      q: { value: "a&b" },
+      tag: {
+        value: "one",
+        multiValue: [{ value: "one" }, { value: "two" }],
+      },
+    };
+
+    const redirect = handler({ request: beta }) as unknown as Redirect;
+
+    expect(redirect.headers.location.value).toBe(
+      "https://portal.aodn.org.au/details/abc-123?q=a%26b&tag=one&tag=two"
+    );
+    expect(beta.uri).toBe("/details/abc-123");
+  });
+
+  test("gives the browser the alias map from the CloudFront function", () => {
+    expect(Object.keys(portalAlias).length).toBeGreaterThan(0);
+    expect(portalAlias).toEqual(context.PORTAL_ALIAS);
+  });
+
+  test.each(Object.entries(portalAlias))(
+    "redirects %s to %s",
+    (aliasHost, origin) => {
+      const alias = request("/details/abc-123", GOOGLEBOT);
+      alias.headers.host = { value: aliasHost };
+
+      const redirect = handler({ request: alias }) as unknown as Redirect;
+
+      expect(redirect.statusCode).toBe(301);
+      expect(redirect.headers.location.value).toBe(`${origin}/details/abc-123`);
+    }
+  );
+
+  test.each([
+    "portal.aodn.org.au",
+    "portal.edge.aodn.org.au",
+    "portal.staging.aodn.org.au",
+  ])("still rewrites %s by user agent", (host) => {
+    const portal = request("/details/abc-123", GOOGLEBOT);
+    portal.headers.host = { value: host };
+
+    expect(handler({ request: portal }).uri).toBe(
+      `/${PRERENDER_DETAILS_DIR}/abc-123/index.html`
+    );
   });
 });

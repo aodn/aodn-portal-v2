@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react-swc";
 import eslint from "vite-plugin-eslint2";
 import path from "path";
 import fs from "fs";
+import vm from "vm";
+import { portalAliasRedirectScript } from "./src/portalAliasRedirect";
 import { seoPlugins } from "./src/seo/vitePlugins";
 
 // https://vitejs.dev/config/
@@ -115,6 +117,80 @@ export default ({ mode }: ConfigEnv) => {
     };
   };
 
+  // The CloudFront function cannot export. Read PORTAL_ALIAS out of that one
+  // file so the browser redirect uses the same map.
+  const portalAliasFile = path.resolve(
+    __dirname,
+    "artifacts/functions/cloudfront/aodn_portal_frontend_route_by_user_agent.js"
+  );
+  const readPortalAlias = (): Record<string, string> => {
+    const source = fs.readFileSync(portalAliasFile, "utf8");
+    const marker = "const PORTAL_ALIAS = ";
+    const start = source.indexOf(marker);
+    const brace = start < 0 ? -1 : source.indexOf("{", start);
+    if (brace < 0) {
+      throw new Error("PORTAL_ALIAS is missing from the CloudFront function");
+    }
+
+    let depth = 0;
+    let literal = "";
+    for (let i = brace; i < source.length; i++) {
+      if (source[i] === "{") {
+        depth += 1;
+      } else if (source[i] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          literal = source.slice(brace, i + 1);
+          break;
+        }
+      }
+    }
+
+    if (!literal) {
+      throw new Error("PORTAL_ALIAS is missing from the CloudFront function");
+    }
+
+    // The slice is a JS object, so it may contain comments and trailing commas.
+    return vm.runInNewContext(`(${literal})`);
+  };
+  const portalAliasPlugin = () => {
+    const id = "virtual:portal-alias";
+    const resolved = `\0${id}`;
+    return {
+      name: "portal-alias",
+      buildStart() {
+        this.addWatchFile(portalAliasFile);
+      },
+      resolveId(source: string) {
+        if (source === id) {
+          return resolved;
+        }
+      },
+      load(source: string) {
+        if (source !== resolved) {
+          return null;
+        }
+        const alias = JSON.stringify(readPortalAlias());
+        return `export const portalAlias = ${alias};\n`;
+      },
+      transformIndexHtml: {
+        order: "pre" as const,
+        handler(html: string) {
+          const marker = "<!-- portal-alias-redirect -->";
+          if (!html.includes(marker)) {
+            throw new Error(
+              "index.html is missing the portal alias redirect marker"
+            );
+          }
+          return html.replace(
+            marker,
+            portalAliasRedirectScript(JSON.stringify(readPortalAlias()))
+          );
+        },
+      },
+    };
+  };
+
   return defineConfig({
     server: {
       port: port,
@@ -135,6 +211,7 @@ export default ({ mode }: ConfigEnv) => {
         eslint({ exclude: ["/virtual:/**", "node_modules/**"] }),
       inlineNewRelicPlugin(),
       inlineGoogleAnalyticsPlugin(),
+      portalAliasPlugin(),
       ...seoPlugins({ mode, rootDir: __dirname }),
     ].filter(Boolean),
     build: {
