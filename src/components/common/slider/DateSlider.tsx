@@ -37,6 +37,9 @@ interface DateSliderRangeProps {
 
 interface DateSliderPointProps {
   valid_points?: Array<number>;
+  /** Rail ends (epoch ms). Widen the rail past the first/last point, never narrow it. */
+  min?: number;
+  max?: number;
   onDatePointChange?: (
     event: Event | React.SyntheticEvent<Element, Event> | undefined,
     value: number | number[]
@@ -123,6 +126,8 @@ const stepMarkValue = (
 
 const DateSliderPoint: React.FC<DateSliderPointProps> = ({
   valid_points,
+  min,
+  max,
   onDatePointChange = () => {},
   sx,
   thumbType = ThumbType.CIRCLE,
@@ -274,8 +279,11 @@ const DateSliderPoint: React.FC<DateSliderPointProps> = ({
             // `marks` only draws the rail density. MUI does not get them, so
             // the slider moves freely and `handleSliderChange` snaps the value.
             marks={sorted_marks}
-            min={sorted_marks[0].value}
-            max={sorted_marks[sorted_marks.length - 1].value}
+            min={Math.min(min ?? Infinity, sorted_marks[0].value)}
+            max={Math.max(
+              max ?? -Infinity,
+              sorted_marks[sorted_marks.length - 1].value
+            )}
             value={datePointStamp}
             defaultValue={datePointStamp}
             onChangeCommitted={handleSliderCommit}

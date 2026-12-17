@@ -325,10 +325,13 @@ const MapPanel: FC<MapPanelProps> = ({ mapFocusArea, onMapMoveEnd }) => {
         ? metadataRangeToDayjs(pmtilesPeriodRange)
         : null;
 
-    // Gridded Data layer: the first and last day of the product on the map.
-    // So users can download what they see.
+    // Gridded Data layer: the product's original_date_range, else the first and
+    // last day of its dates.
     const griddedDayjs = selectedGriddedProduct
-      ? productDatesToDayjs(selectedGriddedProduct.dates)
+      ? productDatesToDayjs(
+          selectedGriddedProduct.dates,
+          selectedGriddedProduct.dateRange
+        )
       : null;
 
     // Original NetCDFs: the first and last day of the files

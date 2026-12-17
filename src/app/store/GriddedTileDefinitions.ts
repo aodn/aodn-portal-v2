@@ -10,6 +10,8 @@ export interface TileProduct {
   // Full UTC datetimes, e.g. "2024-01-01T00:00:00Z"
   available_dates?: string[];
   full_date_range?: { start?: string; end?: string };
+  // Full UTC datetimes. The dataset's original span, could be wider than available_dates for some products.
+  original_date_range?: { start?: string; end?: string };
   visual_tile_url_template?: string;
   legend_url?: string;
   visual_manifest_url_template?: string;
@@ -47,6 +49,8 @@ export interface GriddedRasterProduct {
   tileTemplate: string;
   // Full UTC datetimes, e.g. "2024-01-01T00:00:00Z", ascending, de-duplicated by calendar day, non-empty.
   dates: string[];
+  // Slider rail ends (UTC-day epoch ms) from original_date_range; absent when missing or invalid.
+  dateRange?: { start: number; end: number };
   // Colormap used for both the tiles and the legend.
   colormap: string;
   // Discrete flag values: never sent a rescale, legend has no range labels.

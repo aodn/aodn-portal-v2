@@ -5,6 +5,8 @@ import { buildTileDateMarks, GriddedRasterLayerControls } from "./Common";
 
 export interface GriddedRasterDateSliderProps {
   valid_points: number[];
+  min?: number;
+  max?: number;
   formatLabel: (value: number) => string;
   onDatePointChange: (
     event: Event | SyntheticEvent<Element, Event> | undefined,
@@ -88,6 +90,8 @@ const useGriddedRasterLayer = (
       dateSliderKey: `gridded-date-${selectedProduct?.id ?? ""}`,
       dateSliderProps: {
         valid_points: marks.values,
+        min: selectedProduct?.dateRange?.start,
+        max: selectedProduct?.dateRange?.end,
         formatLabel,
         onDatePointChange,
       },

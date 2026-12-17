@@ -72,6 +72,40 @@ describe("useGriddedRasterLayer", () => {
     ).toBe("2024-01-05T00:00:00Z");
   });
 
+  it("passes the product's original_date_range as the slider ends", async () => {
+    vi.spyOn(ogcAxiosWithRetry, "get").mockResolvedValue({
+      data: {
+        products: [
+          {
+            ...productPayload("a:one", ["2024-01-01", "2024-01-05"]),
+            original_date_range: {
+              start: "2023-01-01T00:00:00Z",
+              end: "2024-12-31T00:00:00Z",
+            },
+          },
+          productPayload("b:two", ["2024-02-01", "2024-02-10"]),
+        ],
+      },
+    } as any);
+
+    const { result } = renderHook(
+      () => useGriddedRasterLayer(zarrCollection("uuid-1")),
+      { wrapper }
+    );
+
+    await waitFor(() => expect(result.current.hasProducts).toBe(true));
+    expect(result.current.dateSliderProps.min).toBe(
+      utcDayKeyToUnixMs("2023-01-01")
+    );
+    expect(result.current.dateSliderProps.max).toBe(
+      utcDayKeyToUnixMs("2024-12-31")
+    );
+
+    act(() => result.current.layerProps.onLayerChange("b:two"));
+    expect(result.current.dateSliderProps.min).toBeUndefined();
+    expect(result.current.dateSliderProps.max).toBeUndefined();
+  });
+
   it("is false for hasProducts/hasDates before the fetch resolves and for a non-zarr collection", async () => {
     const nonZarr = {
       id: "uuid-parquet",
