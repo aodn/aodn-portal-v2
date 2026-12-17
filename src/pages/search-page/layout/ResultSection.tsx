@@ -41,6 +41,7 @@ const ResultSection: FC<ResultSectionProps> = ({
   onChangeSorting,
   onChangeLayout,
   onClickCard,
+  onMouseEnterCard,
   onDeselectDataset,
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -106,6 +107,7 @@ const ResultSection: FC<ResultSectionProps> = ({
           layout={currentLayout}
           contents={reduxContents}
           onClickCard={onClickCard}
+          onMouseEnterCard={onMouseEnterCard}
           onClickDetail={cancelLoading}
           onClickLinks={cancelLoading}
           onClickDownload={cancelLoading}
