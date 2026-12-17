@@ -46,12 +46,17 @@ export interface GriddedRenderStyle {
 
 // values length and colours length must match the CF flag_values length and flag_meanings length in the
 // dataset.
-const HEATWAVE_CATEGORY_COLORMAP = inlineColormap({
+const MHW_CATEGORY_COLORMAP = inlineColormap({
   mode: "categorical",
   values: [0, 1, 2, 3, 4],
-  colors: ["#8c0000", "#ff9701", "#67ff96", "#007bff", "#00078f"],
+  colors: ["#eff3ff", "#FEDB67", "#F26722", "#CD3727", "#7E1416"],
 });
 
+const MCS_CATEGORY_COLORMAP = inlineColormap({
+  mode: "categorical",
+  values: [0, 1, 2, 3, 4],
+  colors: ["#eff3ff", "#bdd7e7", "#6baed6", "#3182bd", "#08519c"],
+});
 /**
  * Single source of truth for how each product is coloured: both the tile
  * request and the legend request read from here. Keyed by product id
@@ -66,13 +71,13 @@ export const GRIDDED_RENDER_STYLE_BY_PRODUCT: Record<
 > = {
   // Categorical products (variables with CF flag_values), as of 2026-11-11.
   "satellite_austemp_heatwave_14day:mcs_category": {
-    colormap: HEATWAVE_CATEGORY_COLORMAP,
+    colormap: MCS_CATEGORY_COLORMAP,
   },
   "satellite_austemp_heatwave_14day:mcs_category_mosaic": {
-    colormap: HEATWAVE_CATEGORY_COLORMAP,
+    colormap: MCS_CATEGORY_COLORMAP,
   },
   "satellite_austemp_heatwave_14day:mhw_category_mosaic": {
-    colormap: HEATWAVE_CATEGORY_COLORMAP,
+    colormap: MHW_CATEGORY_COLORMAP,
   },
   "satellite_austemp_heatwave_14day:ssta_mosaic": {
     colormap: inlineColormap({
