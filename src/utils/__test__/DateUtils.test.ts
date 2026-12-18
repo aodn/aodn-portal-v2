@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  dayjsToUnixMs,
   formatDate,
   formatDateRange,
   formatDateTime,
@@ -163,6 +164,17 @@ describe("unixMsToAppDayjs / toAppDayjs", () => {
     const d = toAppDayjs(epoch, dateDefault.DATE_FORMAT);
     expect(d.toISOString()).toBe("2024-01-02T00:00:00.000Z");
   });
+});
+
+describe("dayjsToUnixMs", () => {
+  it.each(["1830-01-01", "1969-02-27", "1969-12-31", "1971-02-27"])(
+    "returns 23:59:59.999 UTC of %s for end of day",
+    (day) => {
+      const ms = dayjsToUnixMs(toAppDayjs(day, dateDefault.DATE_FORMAT), true);
+      expect(new Date(ms).toISOString()).toBe(`${day}T23:59:59.999Z`);
+      expect(unixMsToAppDayjs(ms).format(dateDefault.DATE_FORMAT)).toBe(day);
+    }
+  );
 });
 
 describe("toUtcStartOfDay / toUtcEndOfDay", () => {
