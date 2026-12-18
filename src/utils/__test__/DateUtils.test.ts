@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  dayjsToUnixMs,
   formatDate,
   formatDateRange,
   formatDateTime,
@@ -162,6 +163,68 @@ describe("unixMsToAppDayjs / toAppDayjs", () => {
     const epoch = Date.UTC(2024, 0, 2, 0, 0, 0);
     const d = toAppDayjs(epoch, dateDefault.DATE_FORMAT);
     expect(d.toISOString()).toBe("2024-01-02T00:00:00.000Z");
+  });
+});
+
+describe("dayjsToUnixMs", () => {
+  it.each(["1830-01-01", "1969-02-27", "1969-12-31", "1971-02-27"])(
+    "returns 23:59:59.999 UTC of %s for end of day",
+    (day) => {
+      const ms = dayjsToUnixMs(toAppDayjs(day, dateDefault.DATE_FORMAT), true);
+      expect(new Date(ms).toISOString()).toBe(`${day}T23:59:59.999Z`);
+      expect(unixMsToAppDayjs(ms).format(dateDefault.DATE_FORMAT)).toBe(day);
+    }
+  );
+
+  describe("in a non-UTC app timezone", () => {
+    afterEach(() => {
+      setAppTimezone(DEFAULT_APP_TIMEZONE);
+    });
+
+    // Wall clock read with Intl, not dayjs, so the dayjs bug under test can't
+    // hide itself in the assertion. Offsets are whole seconds, so the ms part
+    // comes straight from the timestamp (floored, as `ms` may be negative).
+    const wallClock = (ms: number, timeZone: string): string => {
+      const parts = Object.fromEntries(
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone,
+          hourCycle: "h23",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+          .formatToParts(new Date(ms))
+          .map(({ type, value }) => [type, value])
+      );
+      const millis = String(((ms % 1000) + 1000) % 1000).padStart(3, "0");
+      return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}.${millis}`;
+    };
+
+    it.each([
+      ["Australia/Hobart", "1969-02-27"], // pre-1970, in DST
+      ["America/New_York", "1969-02-27"],
+      ["Asia/Kolkata", "1969-02-27"], // half-hour offset
+      ["Australia/Hobart", "1971-02-27"],
+      ["America/Santiago", "2024-09-07"], // next midnight skipped by DST
+    ])("returns 23:59:59.999 local in %s on %s", (zone, day) => {
+      setAppTimezone(zone);
+      const ms = dayjsToUnixMs(toAppDayjs(day, dateDefault.DATE_FORMAT), true);
+      expect(wallClock(ms, zone)).toBe(`${day} 23:59:59.999`);
+      expect(wallClock(ms + 1, zone).slice(0, 10)).not.toBe(day);
+    });
+
+    it.each(["1969-02-27", "1971-02-27"])(
+      "keeps a dayjs.utc input on its own UTC day (%s)",
+      (day) => {
+        // Same zone `endOf("day")` uses, not the app timezone.
+        setAppTimezone("Australia/Hobart");
+        const ms = dayjsToUnixMs(dayjs.utc(day), true);
+        expect(new Date(ms).toISOString()).toBe(`${day}T23:59:59.999Z`);
+      }
+    );
   });
 });
 

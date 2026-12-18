@@ -153,6 +153,26 @@ describe("DateSliderRange min floor", () => {
     expect(Number(inputs[0].getAttribute("aria-valuemax"))).toBe(maxValue);
     expect(maxValue).toBeGreaterThan(minValue);
   });
+
+  it("keeps a pre-1970 end date on the same day when re-applied", () => {
+    // Regression: endOf("day") drifted a 1969 end date into another day, so
+    // the next commit sent a shifted "To" date to the download conditions.
+    const endDate = "1969-02-27";
+
+    render(
+      <DateSliderRange
+        currentMinDate="1960-01-01"
+        currentMaxDate={endDate}
+        minDate="1960-01-01"
+        maxDate="2020-01-31"
+        onDateRangeChange={vi.fn()}
+      />
+    );
+
+    const endThumb = screen.getAllByRole("slider")[1];
+    const value = Number(endThumb.getAttribute("aria-valuenow"));
+    expect(new Date(value).toISOString()).toBe(`${endDate}T23:59:59.999Z`);
+  });
 });
 
 describe("DateSliderPoint rail ends", () => {
