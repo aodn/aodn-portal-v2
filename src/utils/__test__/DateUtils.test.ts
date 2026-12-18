@@ -215,6 +215,16 @@ describe("dayjsToUnixMs", () => {
       expect(wallClock(ms, zone)).toBe(`${day} 23:59:59.999`);
       expect(wallClock(ms + 1, zone).slice(0, 10)).not.toBe(day);
     });
+
+    it.each(["1969-02-27", "1971-02-27"])(
+      "keeps a dayjs.utc input on its own UTC day (%s)",
+      (day) => {
+        // Same zone `endOf("day")` uses, not the app timezone.
+        setAppTimezone("Australia/Hobart");
+        const ms = dayjsToUnixMs(dayjs.utc(day), true);
+        expect(new Date(ms).toISOString()).toBe(`${day}T23:59:59.999Z`);
+      }
+    );
   });
 });
 

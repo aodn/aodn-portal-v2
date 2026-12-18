@@ -125,7 +125,21 @@ export const formatMetadataDate = (dateString: DateInput): string =>
  * };
  */
 
-// Workaround: end of day is next midnight in the app timezone minus 1 ms.
+/**
+ * Timezone `date` belongs to, as `date.endOf("day")` sees it: UTC for
+ * `dayjs.utc`, the zone bound by `dayjs.tz`, otherwise the host zone.
+ * dayjs has no public getter, so this reads the timezone plugin's private
+ * `$x.$timezone` (MUI X's AdapterDayjs does the same). Remove with the
+ * workaround below.
+ */
+const getDayjsTimezone = (date: Dayjs): string => {
+  if (date.isUTC()) return "UTC";
+  const { $x } = date as Dayjs & { $x?: { $timezone?: string } };
+  return $x?.$timezone ?? dayjs.tz.guess();
+};
+
+// Workaround: end of day is next midnight in the input's own timezone minus
+// 1 ms, the same instant `date.endOf("day")` should return.
 export const dayjsToUnixMs = (
   date: Dayjs,
   endOfDay: boolean = false
@@ -136,7 +150,9 @@ export const dayjsToUnixMs = (
     .add(1, "day")
     .format(dateDefault.DATE_FORMAT);
   return (
-    dayjs.tz(nextDay, dateDefault.DATE_FORMAT, getAppTimezone()).valueOf() - 1
+    dayjs
+      .tz(nextDay, dateDefault.DATE_FORMAT, getDayjsTimezone(date))
+      .valueOf() - 1
   );
 };
 
